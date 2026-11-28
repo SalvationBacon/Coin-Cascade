@@ -61,7 +61,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); overfl
   display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; pointer-events: none;
 }
 .marquee { font-family: var(--display); font-size: clamp(14px, 2.6vw, 22px); line-height: 1.1; color: var(--gold); text-shadow: 3px 3px 0 var(--ink), -1px -1px 0 #a05a10; }
-.marquee small { display: block; margin-top: 8px; font-size: 8px; letter-spacing: 0.1em; color: var(--neon); text-shadow: 2px 2px 0 var(--ink); }
+.marquee small { display: block; margin-top: 8px; font-size: 10px; letter-spacing: 0.1em; color: var(--neon); text-shadow: 2px 2px 0 var(--ink); }
 .counters { display: flex; gap: 10px; }
 .chBadge { display: block; flex: 0 0 100%; max-width: 280px; margin-top: -2px; padding: 6px 9px 5px; text-align: left; pointer-events: auto; cursor: pointer;
   font-family: var(--body); font-size: 15px; line-height: 1.1; color: var(--muted); text-shadow: none; letter-spacing: 0; }
@@ -273,7 +273,8 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); overfl
 .loadBox input[type=file] { font-family: var(--body); font-size: 16px; color: var(--muted); }
 .lrow { display: flex; gap: 10px; } .lrow .mbtn { flex: 1; }
 .tInfo { margin: 0; min-height: 20px; font-size: 18px; color: var(--muted); }
-.ver { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); font-family: var(--display); font-size: 9px; color: var(--muted); }
+.ver { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); font-family: var(--display); font-size: 10px; color: var(--muted); }
+@media (max-width: 760px) { .ver { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(var(--dockH, 64px) + 10px + env(safe-area-inset-bottom, 0px)); } } /* above the dock, never on a button */
 .toast { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); top: calc(140px + env(safe-area-inset-top, 0px)); padding: 10px 16px; text-align: center; pointer-events: none; max-width: calc(100vw - 32px); }
 .toast b { display: block; font-family: var(--display); font-weight: 400; font-size: 12px; color: var(--cyan); text-shadow: 2px 2px 0 var(--ink); }
 .toast span { font-size: 18px; color: var(--fg); }
@@ -349,17 +350,17 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); overfl
 
 /* ---- shop panel: a rail of labelled icons, and a panel that slides out of it ---- */
 #flipBtn, #wheelBtn, #treeBtn, #cogBtn { display: none !important; }
-.rail { position: fixed; z-index: 11; top: 0; right: 0; bottom: 0; width: 84px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+.rail { position: fixed; z-index: 11; top: 0; right: 0; bottom: 0; width: 96px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
   padding: calc(12px + env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) 8px;
   background: var(--bg); border-left: 3px solid var(--ink); box-shadow: inset 2px 0 0 var(--panel-edge); }
-.rb { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 0 8px; font-family: var(--display); font-size: 7px; color: var(--muted);
+.rb { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 0 8px; font-family: var(--display); font-size: 9px; color: var(--muted);
   background: var(--panel); border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px var(--panel-edge); cursor: pointer; }
 .rb b svg { width: 24px; height: 24px; display: block; shape-rendering: crispEdges; }
 .rb:hover, .rb:focus-visible { color: var(--fg); outline: none; }
 .rb.on { color: var(--ink); background: var(--gold); box-shadow: none; }
 .rbMenu { margin-top: auto; }
 .rbadge { position: absolute; top: -7px; right: -7px; min-width: 12px; height: 12px; background: var(--neon); border: 2px solid var(--ink); }
-.tree { inset: 0 84px 0 auto; width: 380px; background: var(--bg); border-left: 3px solid var(--ink); gap: 8px;
+.tree { inset: 0 96px 0 auto; width: 380px; background: var(--bg); border-left: 3px solid var(--ink); gap: 8px;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
 .treeHead { touch-action: none; gap: 8px; padding: 8px 10px; }
 .treeHead h2 { font-size: 11px; }
@@ -404,7 +405,7 @@ body.compact > *:not(#compact) { display: none !important; }
 @media (max-width: 760px) {
   .rail { top: auto; left: 0; width: auto; flex-direction: row; gap: 4px; padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
     border-left: 0; border-top: 3px solid var(--ink); box-shadow: inset 0 2px 0 var(--panel-edge); }
-  .rb { flex: 1; min-width: 0; padding: 7px 0 6px; gap: 5px; font-size: 6px; }
+  .rb { flex: 1; min-width: 0; padding: 7px 0 6px; gap: 5px; font-size: 8px; }
   .rb b svg { width: 20px; height: 20px; }
   .rbMenu { margin-top: 0; }
   .tree { inset: auto 0 var(--dockH, 64px) 0; width: auto; height: min(60vh, 560px); border-left: 0; border-top: 3px solid var(--ink); padding: 6px 8px 8px; }
@@ -454,7 +455,7 @@ body.compact > *:not(#compact) { display: none !important; }
 .bankBtn.nudge { animation: bankPulse 0.8s steps(2) infinite; }
 @keyframes bankPulse { 50% { background: var(--fg); } }
 @media (prefers-reduced-motion: reduce) { .bankBtn.nudge { animation: none; outline: 3px solid var(--fg); } }
-@media (max-width: 760px) { .bankBtn { font-size: 9px; padding: 8px 9px; right: 7px; } }
+@media (max-width: 760px) { .bankBtn { font-size: 11px; padding: 8px 9px; right: 7px; } }
 
 /* achievements grid */
 .achWrap { display: grid; gap: 10px; padding: 2px 2px 8px; }
@@ -526,7 +527,7 @@ body.compact > *:not(#compact) { display: none !important; }
 .tutSpot { position: fixed; border: 3px solid var(--gold); border-radius: 6px; box-shadow: 0 0 0 9999px rgba(6, 9, 15, 0.72); transition: all 0.25s ease; pointer-events: none; }
 .tutSpot.none { width: 0 !important; height: 0 !important; border: 0; }
 .tutCard { position: fixed; left: 50%; transform: translateX(-50%); width: min(360px, calc(100vw - 24px)); box-sizing: border-box; padding: 12px 14px; display: grid; gap: 8px; }
-.tutCard b { font-family: var(--display); font-weight: 400; font-size: 8px; color: var(--muted); }
+.tutCard b { font-family: var(--display); font-weight: 400; font-size: 10px; color: var(--muted); }
 .tutCard h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 12px; line-height: 1.5; color: var(--gold); }
 .tutCard p { margin: 0; font-size: 18px; line-height: 1.15; color: var(--fg); }
 .tutCard .row { display: flex; gap: 8px; }
@@ -566,16 +567,28 @@ body.compact > *:not(#compact) { display: none !important; }
 @keyframes rotPhone { 0%, 30% { transform: rotate(90deg); } 60%, 100% { transform: rotate(0deg); } }
 @media (prefers-reduced-motion: reduce) { .rotIcon { animation: none; } }
 @media (orientation: landscape) and (pointer: coarse) and (max-height: 520px) { .rotate { display: flex; } }
+@media (min-width: 761px) and (max-height: 620px) {
+  .top { flex-wrap: nowrap; align-items: center; }
+  .marquee { font-size: 18px; white-space: nowrap; }
+  .marquee small { margin-top: 4px; }
+  .counters { gap: 6px; flex-wrap: nowrap; min-width: 0; }
+  .counter { min-width: 0; padding: 4px 8px 3px; }
+  .counter b { font-size: 13px; }
+  .counter span { margin-top: 2px; font-size: 14px; }
+  .vault { height: 96px; }
+  body.panelOpen .top { flex-wrap: wrap; } /* with the shop open there isn't room for one row */
+  body.panelOpen .counters { flex-wrap: wrap; }
+}
 /* Portal copies (set on <html data-portal>) play in a desktop landscape iframe. The site asks phones to rotate, so this copy does not cover the game. Short landscape windows tighten the HUD so the machine still fits. */
 html[data-portal] .rotate { display: none !important; }
 @media (max-height: 680px) {
   html[data-portal] .marquee { font-size: 14px; }
-  html[data-portal] .marquee small { margin-top: 3px; font-size: 7px; }
+  html[data-portal] .marquee small { margin-top: 3px; font-size: 9px; }
   html[data-portal] .counter { padding: 3px 6px 2px; min-width: 54px; }
   html[data-portal] .counter b { font-size: 12px; }
   html[data-portal] .counter span { margin-top: 2px; font-size: 12px; }
   html[data-portal] .vault { height: 64px; }
-  html[data-portal] .rail { width: 72px; gap: 4px; padding-top: 8px; padding-bottom: 8px; }
+  html[data-portal] .rail { gap: 4px; padding-top: 8px; padding-bottom: 8px; }
   html[data-portal] .rb { padding: 6px 0 4px; gap: 3px; }
   html[data-portal] .rb b svg { width: 18px; height: 18px; }
   html[data-portal] .titleInner { gap: 8px; }
@@ -1083,7 +1096,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.36.1";
+const VERSION = "1.37.0";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -1091,7 +1104,8 @@ const settings = Object.assign({ sound: true, volume: 0.7, music: true, musicVol
 if (cg.mute) { settings.sound = false; settings.music = false; }
 const saveSettings = () => { try { persistSet("cc_settings", JSON.stringify(settings)); } catch {} };
 const saved = store.get(SAVE_KEY, null);
-let bank = saved ? saved.bank : 0, earned = saved ? saved.earned : 0, dropped = saved ? saved.dropped : 0;
+const STARTER_COINS = 5; // first game only: enough for the first few clicks
+let bank = saved ? saved.bank : STARTER_COINS, earned = saved ? saved.earned : 0, dropped = saved ? saved.dropped : 0;
 const ups = (saved && saved.up) || {};
 let autoOn = saved ? saved.autoOn !== false : true;
 // rebirth progress: tokens and the rebirth tree survive a rebirth; runEarned resets
@@ -1655,7 +1669,8 @@ let layout = saved && LAYOUTS[saved.layout] && LAYOUTS[saved.layout].ok(saved) ?
 BOARD.slots = LAYOUTS[layout].slots.slice();
 const SLOT_KIND = BOARD.slots.slice();
 if (saved && saved.stats) saved.stats["lay_" + layout] = 1;
-const SLOT_COLORS = { 0: "#0c0c0e", 1: "#00000066", 3: "#1f6a66", 5: "#a8600a" };
+const SLOT_COLORS = { 0: "#07080b", 1: "#10141c", 3: "#0f4f4b", 5: "#8a4a04" };
+const SLOT_RIM = { 0: "#3a2030", 1: "#3a4458", 3: "#3fd0c0", 5: "#ffd24a" };
 const boardCanvas = document.createElement("canvas");
 boardCanvas.width = PLATE_HALF * 2 * PX; boardCanvas.height = Math.round((PLATE_TOP - PLATE_BOTTOM) * PX);
 const bx = x => (x + PLATE_HALF) * PX, by = y => (PLATE_TOP - y) * PX;
@@ -1741,20 +1756,26 @@ function drawBoard() {
     // shrink the label until it fits its slot (a big jackpot like ×11 in the narrow middle slot)
     // too long for a readable size? drop the × and show just the number, as big as fits
     let pk = null; try { if (SLOT_KIND[k] === 0 && al("pockets") && !chOn("jackonly") && !chOn("edgeonly")) pk = (pockets[k] || [0])[0] + "/" + pocketSize(); } catch {}
-    const num = String(Math.round(m * 10) / 10), room = w * PX - 4, top = w < 0.7 ? 10 : 12;
+    // a framed plaque, and the number as big as the slot allows (the × goes first if it doesn't fit)
+    const sx = bx(x0), sy = by(BOARD.slotTop), sw = w * PX, sh = (BOARD.slotTop - BOARD.exitY) * PX;
+    g.fillStyle = SLOT_RIM[SLOT_KIND[k]]; g.fillRect(sx + 1, sy + 2, sw - 2, 2); g.fillRect(sx + 1, sy + sh - 4, sw - 2, 2);
+    const num = String(Math.round(m * 10) / 10), room = sw - 4, top = Math.floor(sh * 0.62);
     let label = pk || "×" + num, fs = top;
     const fits = (t, f) => { g.font = f + 'px "Press Start 2P", monospace'; return g.measureText(t).width <= room; };
-    while (fs > 8 && !fits(label, fs)) fs--;
-    if (!fits(label, fs)) { label = num; fs = top; while (fs > 6 && !fits(label, fs)) fs--; }
+    while (fs > 12 && !fits(label, fs)) fs--;
+    if (!fits(label, fs) && !pk) { label = num; fs = top; }
+    while (fs > 6 && !fits(label, fs)) fs--;
     g.font = fs + 'px "Press Start 2P", monospace';
-    g.fillStyle = pk ? "#8ff0e0" : m === 0 ? "#d0708a" : k === (BOARD.slots.length - 1) / 2 ? "#fff2a6" : "#ffffff";
-    if (pk) label = label;
-    g.fillText(label, bx(x0 + w / 2), by((BOARD.slotTop + BOARD.exitY) / 2));
+    const cx = bx(x0 + w / 2), cy = by((BOARD.slotTop + BOARD.exitY) / 2) + 1;
+    g.lineWidth = Math.max(3, fs / 4); g.lineJoin = "round"; g.strokeStyle = "#05060a"; g.strokeText(label, cx, cy);
+    g.fillStyle = pk ? "#8ff0e0" : m === 0 ? "#ff7a9a" : k === (BOARD.slots.length - 1) / 2 ? "#fff2a6" : SLOT_KIND[k] === 3 ? "#b8fff4" : "#ffffff";
+    g.fillText(label, cx, cy);
   });
   boardTex.needsUpdate = true;
 }
 const boardTex = new THREE.CanvasTexture(boardCanvas);
-boardTex.magFilter = boardTex.minFilter = THREE.NearestFilter; boardTex.generateMipmaps = false; boardTex.colorSpace = THREE.SRGBColorSpace;
+// crisp up close, smoothed (mipmapped) when the board is drawn small so slot numbers stay readable
+boardTex.magFilter = THREE.NearestFilter; boardTex.minFilter = THREE.LinearMipmapLinearFilter; boardTex.generateMipmaps = true; boardTex.anisotropy = 4; boardTex.colorSpace = THREE.SRGBColorSpace;
 drawBoard();
 document.fonts?.load('12px "Press Start 2P"').then(drawBoard).catch(() => {});
 const plate = new THREE.Mesh(new THREE.BoxGeometry(PLATE_HALF * 2, PLATE_TOP - PLATE_BOTTOM, 0.2),
@@ -3038,7 +3059,9 @@ function setPanel(open) {
 }
 function openSection(sec) {
   if (!$("tree").hidden && sectionOf(treeId) === sec) { setPanel(false); return; }
-  treeId = lastTab[sec] || SECTIONS[sec].tabs[0][0]; setPanel(true);
+  treeId = lastTab[sec] || SECTIONS[sec].tabs[0][0];
+  if (sec === "up" && !settings.seenShop) { treeId = "mainlist"; lastTab.up = "mainlist"; settings.seenShop = true; saveSettings(); }
+  setPanel(true);
 }
 function updateRail() {
   let badge = {};
@@ -3949,7 +3972,7 @@ function addTrayCoin(v, x, faceVal = v, face = null, y = null, vy = 40, myst = n
   // each coin settles at its own tilt and angle, some nearer the glass than others (depth: 0 = back, 1 = front)
   coinTray.push({ v, x: xx, y: y != null ? Math.min(y, FLOOR - RC) : -RC, vx: (Math.random() - 0.5) * 30, vy: Math.min(vy, 400), face: face || flyFace(Math.max(1, Math.round(faceVal))), out: false,
     tilt: 0.25 + Math.random() * 0.7, ang: (Math.random() - 0.5) * 0.9, depth: Math.random(), myst, mt: 0 });
-  if (!settings.seenBank) { settings.seenBank = true; saveSettings(); showToast("YOUR COIN TRAY", "Coins land in the tray. Press BANK to spend them."); }
+  if (!settings.seenBank && !window.__tutOn) { settings.seenBank = true; saveSettings(); showToast("YOUR COIN TRAY", "Coins land in the tray. Press BANK to spend them."); }
   const nLive = trayLive().length;
   if (nLive >= TRAY_CAP) bankTray(true);
   else if (rl("quickbank") && quickBankOn && nLive >= Math.ceil(TRAY_CAP / 2)) bankTray("quick"); // Quick Bank counts as your own BANK
@@ -4991,7 +5014,7 @@ function tutSpotRect(spot) {
   const el = spot && document.querySelector(spot); return el ? el.getBoundingClientRect() : null;
 }
 function showTut(i) {
-  tutI = i; const st = TUT[i]; if (!st) return endTut();
+  tutI = i; const st = TUT[i]; if (!st) return endTut(true);
   $("tut").hidden = false;
   $("tutStep").textContent = `${i + 1} / ${TUT.length}`; $("tutTitle").textContent = st.title;
   $("tutText").textContent = typeof st.text === "function" ? st.text() : st.text;
@@ -5008,10 +5031,11 @@ function showTut(i) {
   else card.style.top = Math.min(innerHeight - card.offsetHeight - 12, r.top + r.height + 18) + "px";
   $("tutNext").focus();
 }
-function startTut() { if (titleOpen) return; $("tree").hidden || setPanel(false); settings.seenBank = true; $("toast").hidden = true; showTut(0); } // the tutorial covers the tray, so its one-time tip is skipped
-function endTut() { tutI = -1; $("tut").hidden = true; settings.seenTut = true; saveSettings(); }
+function startTut() { if (titleOpen) return; $("tree").hidden || setPanel(false); $("toast").hidden = true; window.__tutOn = true; showTut(0); }
+// finishing the tour covers BANK (step 4); skipping it leaves the BANK tip to show on the first coin in the tray
+function endTut(done) { tutI = -1; window.__tutOn = false; $("tut").hidden = true; settings.seenTut = true; if (done === true) settings.seenBank = true; saveSettings(); }
 $("tutNext").addEventListener("click", () => { sfx.click?.(); showTut(tutI + 1); });
-$("tutSkip").addEventListener("click", endTut);
+$("tutSkip").addEventListener("click", () => endTut(false));
 addEventListener("resize", () => { if (tutI >= 0) showTut(tutI); });
 
 // ---------- Portrait only on phones ----------
