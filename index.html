@@ -107,6 +107,19 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); overfl
 .pop.lost { color: var(--muted); font-size: 10px; }
 .pop.calm { animation: fade 1s steps(4) forwards; }
 @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
+.pop.big:not(.calm) { animation: rise 1s steps(8) forwards, punch 0.3s steps(4); }
+@keyframes punch { from { transform: translate(-50%, -50%) scale(1.7); } to { transform: translate(-50%, -50%) scale(1); } }
+.fxLayer { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 3; pointer-events: none; }
+#game.shake { animation: shake 0.26s steps(6) both; } #game.shake.big { animation: shakeBig 0.34s steps(8) both; }
+@keyframes shake { 20% { transform: translate(-3px, 2px); } 40% { transform: translate(3px, -2px); } 60% { transform: translate(-2px, -1px); } 80% { transform: translate(2px, 1px); } }
+@keyframes shakeBig { 15% { transform: translate(-6px, 3px); } 30% { transform: translate(5px, -4px); } 45% { transform: translate(-4px, -2px); } 60% { transform: translate(4px, 3px); } 80% { transform: translate(-2px, 1px); } }
+.vault.flash { animation: vflash 0.7s ease-out; }
+@keyframes vflash { from { box-shadow: 0 0 0 4px #fff, 0 0 46px 14px var(--gold), 0 6px 0 var(--ink); } to { box-shadow: 0 0 0 0 #fff0, 0 0 0 0 #0000, 0 6px 0 var(--ink); } }
+.bankPop { position: fixed; z-index: 4; pointer-events: none; font-family: var(--display); font-size: clamp(22px, 2.8vw, 44px); color: var(--gold); white-space: nowrap;
+  text-shadow: 3px 3px 0 var(--ink), -2px -2px 0 var(--ink), 0 0 14px rgba(255, 210, 74, 0.7); transform: translate(-50%, -50%); animation: bankPop 1.2s ease-out forwards; }
+@keyframes bankPop { 0% { transform: translate(-50%, -30%) scale(0.4); opacity: 0; } 15% { transform: translate(-50%, -70%) scale(1.3); opacity: 1; } 30% { transform: translate(-50%, -80%) scale(1); }
+  75% { opacity: 1; } 100% { transform: translate(-50%, -190%) scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #game.shake, .pop.big:not(.calm) { animation: rise 1s steps(8) forwards; } #game.shake { animation: none; } .bankPop { animation-timing-function: steps(4); } }
 @keyframes rise { from { opacity: 1; margin-top: 0; } 80% { opacity: 1; } to { opacity: 0; margin-top: -64px; } }
 
 .overlay {
@@ -523,17 +536,21 @@ body.compact > *:not(#compact) { display: none !important; }
 .vault canvas { background: #00000040; }
 
 /* tutorial: a spotlight on one part of the screen, with a short card beside it */
-.tut { position: fixed; inset: 0; z-index: 35; }
-.tutSpot { position: fixed; border: 3px solid var(--gold); border-radius: 6px; box-shadow: 0 0 0 9999px rgba(6, 9, 15, 0.72); transition: all 0.25s ease; pointer-events: none; }
-.tutSpot.none { width: 0 !important; height: 0 !important; border: 0; }
-.tutCard { position: fixed; left: 50%; transform: translateX(-50%); width: min(360px, calc(100vw - 24px)); box-sizing: border-box; padding: 12px 14px; display: grid; gap: 8px; }
+.tut { position: fixed; inset: 0; z-index: 35; pointer-events: none; }
+.tutRing { position: fixed; border: 3px solid var(--gold); border-radius: 8px; box-shadow: 0 0 0 3px var(--ink), 0 0 18px 4px rgba(255, 210, 74, 0.45); pointer-events: none; animation: tutPulse 1.1s ease-in-out infinite; }
+@keyframes tutPulse { 50% { box-shadow: 0 0 0 3px var(--ink), 0 0 26px 10px rgba(255, 210, 74, 0.7); } }
+.tutArrow { position: fixed; width: 36px; height: 36px; margin: -18px 0 0 -18px; pointer-events: none; filter: drop-shadow(3px 3px 0 var(--ink)); }
+.tutArrow svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; animation: tutBob 0.7s ease-in-out infinite alternate; }
+@keyframes tutBob { to { transform: translateY(7px); } }
+.tutArrow.up svg { rotate: 180deg; } .tutArrow.right svg { rotate: -90deg; } .tutArrow.left svg { rotate: 90deg; }
+.tutCard { position: fixed; width: max-content; max-width: min(300px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px 12px; display: grid; gap: 6px; pointer-events: none; } /* clicks go through to the board; only SKIP is a button */
 .tutCard b { font-family: var(--display); font-weight: 400; font-size: 10px; color: var(--muted); }
 .tutCard h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 12px; line-height: 1.5; color: var(--gold); }
 .tutCard p { margin: 0; font-size: 18px; line-height: 1.15; color: var(--fg); }
-.tutCard .row { display: flex; gap: 8px; }
-.tutCard button { font-family: var(--display); font-size: 10px; color: var(--ink); background: var(--gold); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 9px 12px; cursor: pointer; }
-.tutCard button.quit { background: var(--panel); color: var(--fg); }
-@media (prefers-reduced-motion: reduce) { .tutSpot { transition: none; } }
+.tutCard .row { display: flex; gap: 8px; justify-content: flex-end; }
+.tutCard button { font-family: var(--display); font-size: 10px; color: var(--fg); background: var(--panel); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 7px 10px; cursor: pointer; }
+.tutCard button { pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .tutRing, .tutArrow svg { animation: none; } }
 
 /* next random event: counts down with a filling bar; during an event the bar drains */
 .evBox { position: relative; padding-bottom: 8px; }
@@ -608,6 +625,24 @@ html[data-portal] .rotate { display: none !important; }
 .scratchTable th { color: var(--fg); text-align: left; }
 .scratchTable tr:first-child td { color: var(--gold); font-family: var(--display); font-size: 9px; }
 @media (max-width: 760px) { #towerCanvas { width: 140px; height: 240px; } .scell { width: 54px; height: 54px; } }
+/* ---- landscape (set on <html class="land"> by fitCamera for wide windows): title and counters in a column on the left, the machine as big as the height allows ---- */
+html.land .top { left: max(14px, env(safe-area-inset-left, 0px)); right: auto; top: calc(12px + env(safe-area-inset-top, 0px)); width: var(--sideW, 200px);
+  flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 12px; }
+html.land .marquee { font-size: clamp(16px, 1.75vw, 30px); white-space: normal; }
+html.land .marquee small { margin-top: 6px; font-size: clamp(10px, 0.75vw, 14px); }
+html.land .counters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex-wrap: nowrap; }
+html.land .counter { min-width: 0; padding: 6px 6px 5px; }
+html.land .counter.bank { grid-column: 1 / -1; }
+html.land .counter b { font-size: clamp(13px, 1.15vw, 22px); }
+html.land .counter.bank b { font-size: clamp(18px, 1.9vw, 34px); }
+html.land .counter span { margin-top: 3px; font-size: clamp(13px, 0.95vw, 18px); }
+html.land .chBadge { max-width: none; margin-top: 0; }
+html.land .vault { height: clamp(80px, 13vh, 140px); }
+html.land .vault b { font-size: clamp(14px, 1.2vw, 22px); } html.land .vault span { top: calc(14px + clamp(14px, 1.2vw, 22px)); font-size: clamp(13px, 1vw, 18px); }
+html.land .bankBtn { font-size: clamp(11px, 1vw, 18px); padding: clamp(8px, 0.8vw, 14px) clamp(10px, 1vw, 18px); }
+html.land body.panelOpen .top { display: none; } /* the shop shows your coins; the machine keeps the room */
+html.land .tree { width: min(380px, 40vw); box-sizing: border-box; }
+html.land .eventBanner, html.land .placeBanner, html.land .toast { left: calc(var(--sideL, 0px) + (100vw - var(--panelW, 84px) - var(--sideL, 0px)) / 2); }
 </style>
 </head>
 <body>
@@ -704,9 +739,10 @@ html[data-portal] .rotate { display: none !important; }
 <div class="overlay" id="away" hidden><div class="card box"><h2>In the mini window</h2><p>Coin Cascade is running in its small window, so this one is paused. Close the mini window, or bring it back here.</p><button id="awayBack" type="button">BRING IT BACK HERE</button></div></div>
 <div class="overlay xfer" id="recvBox" hidden><div class="card box"><h2 id="recvTitle">Load progress from another device?</h2><p id="recvMsg"></p>
   <div class="row"><button id="recvYes" type="button">LOAD IT</button><button id="recvNo" class="quit" type="button">KEEP THIS ONE</button></div></div></div>
-<div class="tut" id="tut" hidden><div class="tutSpot" id="tutSpot"></div>
-  <div class="tutCard box" id="tutCard" role="dialog" aria-live="polite"><b id="tutStep"></b><h2 id="tutTitle"></h2><p id="tutText"></p>
-    <div class="row"><button id="tutNext" type="button">NEXT</button><button id="tutSkip" class="quit" type="button">SKIP</button></div></div></div>
+<div class="tut" id="tut" hidden><div class="tutRing" id="tutRing"></div>
+  <div class="tutArrow" id="tutArrow" aria-hidden="true"><svg viewBox="0 0 9 9"><path fill="#ffd24a" d="M3 0h3v4h3v1H8v1H7v1H6v1H5v1H4V8H3V7H2V6H1V5H0V4h3z"/></svg></div>
+  <div class="tutCard box" id="tutCard" role="status" aria-live="polite"><b id="tutStep"></b><h2 id="tutTitle"></h2><p id="tutText"></p>
+    <div class="row"><button id="tutSkip" type="button">SKIP TIPS</button></div></div></div>
 <div class="rotate" id="rotate" aria-live="polite"><div class="rotIcon" aria-hidden="true"></div><p>Turn your phone upright to play</p></div>
 <div class="overlay" id="welcome" hidden><div class="card box"><h2>Welcome back</h2><p id="welcomeText"></p><button id="welcomeOk" type="button">COLLECT</button></div></div>
 <div class="toast box" id="toast" hidden><b id="toastTitle"></b><span id="toastText"></span></div>
@@ -1096,7 +1132,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.37.0";
+const VERSION = "1.38.0";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -1395,6 +1431,10 @@ const FIT_PTS = [[0, 10.1, -2.4], [-3.9, 10.1, -2.4], [3.9, 10.1, -2.4], [-4.4, 
 // Frame the machine in the part of the screen the HUD and shop panel leave free.
 function fitCamera() {
   const W = innerWidth, H = innerHeight, narrow = W <= 760, root = document.documentElement.style;
+  // wide windows: the HUD moves to a column on the left so the machine can use the full height
+  const land = !narrow && W / H >= 1.3, sideW = Math.round(Math.min(340, Math.max(170, W * 0.21)));
+  document.documentElement.classList.toggle("land", land);
+  root.setProperty("--sideW", sideW + "px");
   camera.aspect = W / H; camera.clearViewOffset();
   const rail = $("rail"), tree = $("tree");
   const railR = rail ? rail.getBoundingClientRect() : { width: 0, height: 0 };
@@ -1408,9 +1448,11 @@ function fitCamera() {
     return;
   }
   const topR = document.querySelector(".top")?.getBoundingClientRect(), vR = $("vault")?.getBoundingClientRect(), hR = $("hint")?.getBoundingClientRect();
-  const safeTop = Math.min(H * 0.4, (topR ? topR.bottom : 100) + 4);
+  const sideOn = land && topR && topR.width > 0, left = sideOn ? topR.right + 12 : 0;
+  root.setProperty("--sideL", left + "px");
+  const safeTop = land ? 10 : Math.min(H * 0.4, (topR ? topR.bottom : 100) + 4);
   const lowest = vR && vR.height ? vR.top + 1 : H - 120; // the cabinet's top front edge sits exactly on the tray's top edge
-  fitInto(right, safeTop, Math.max(safeTop + H * 0.3, lowest - 4));
+  fitInto(right, safeTop, Math.max(safeTop + H * 0.3, lowest - 4), left);
   // the empty gap between the counters and the top of the machine: pop-ups and the event banner go here on narrow screens
   const signY = (1 - tmpFit.set(0, 10.1, -2.4).project(camera).y) / 2 * H;
   const gapTop = topR ? topR.bottom : 0;
@@ -1418,7 +1460,7 @@ function fitCamera() {
   root.setProperty("--gapH", Math.round(Math.max(0, signY - gapTop)) + "px");
 }
 // pull the camera back until the machine fits (closest that fits = biggest on screen), then slide it into the gap
-function fitInto(right, safeTop, safeBot) {
+function fitInto(right, safeTop, safeBot, left = 0) {
   const W = innerWidth, H = innerHeight;
   const span = k => {
     camera.position.copy(camBase).sub(camLook).multiplyScalar(k).add(camLook);
@@ -1428,10 +1470,10 @@ function fitInto(right, safeTop, safeBot) {
     return { y0, y1, x0, x1 };
   };
   let lo = 0.6, hi = 4;
-  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2, s = span(m); if (s.y1 - s.y0 <= safeBot - safeTop && s.x1 - s.x0 <= right - 8) hi = m; else lo = m; }
+  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2, s = span(m); if (s.y1 - s.y0 <= safeBot - safeTop && s.x1 - s.x0 <= right - left - 8) hi = m; else lo = m; }
   const s = span(hi);
   // sit the machine right on top of the coin tray; any spare room goes above it
-  camera.setViewOffset(W, H, (s.x0 + s.x1) / 2 - right / 2, s.y1 - safeBot, W, H);
+  camera.setViewOffset(W, H, (s.x0 + s.x1) / 2 - (left + right) / 2, s.y1 - safeBot, W, H);
   camera.updateProjectionMatrix();
   // the coin tray is the machine's front drawer: exactly as wide as the cabinet, hanging straight under the shelf
   const vault = $("vault");
@@ -1856,6 +1898,73 @@ for (const s of [-1, 1]) {
   strip.position.set(s * (HALF_W + 0.6), -0.2, CAB_FRONT - 6.05); scene.add(strip);
 }
 
+// ---------- The arcade room behind the machine: a wall with a neon strip and posters, a carpet, and two neighbouring cabinets ----------
+// Wide windows show a lot around the machine; this fills it with somewhere to be instead of a flat void. Unlit, so every theme keeps its colours.
+{
+  const room = new THREE.Group(); room.visible = !/noroom/.test(location.hash); scene.add(room); // #noroom: the cover tool cuts the machine out by its background colour
+  const mix = (a, b, t) => "#" + new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), t).getHexString();
+  const wallA = mix(P.bg, P.panelEdge, 0.35), wallB = mix(P.bg, P.panelEdge, 0.22), low = mix(P.bg, "#000000", 0.25), rail = P.trim;
+  const WW = 48, WH = 24, WY0 = CAB_TOP - 3, WZ = -9, PPU = 8;
+  const wallTex = pixTex(WW * PPU, WH * PPU, g => {
+    const W = WW * PPU, H = WH * PPU, X = x => (x + WW / 2) * PPU, Y = y => (WY0 + WH - y) * PPU;
+    g.fillStyle = wallA; g.fillRect(0, 0, W, H);
+    g.fillStyle = wallB; for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, H); // wide wallpaper stripes
+    // a neon strip along the wall, the theme's two accent colours meeting in the middle
+    const ny = Math.round(Y(12.5));
+    for (const [c, x0, x1] of [[P.accentA, 0, W / 2], [P.accentB, W / 2, W]]) {
+      g.globalAlpha = 0.14; g.fillStyle = c; g.fillRect(x0, ny - 6, x1 - x0, 15);
+      g.globalAlpha = 0.3; g.fillRect(x0, ny - 2, x1 - x0, 7); g.globalAlpha = 1; g.fillRect(x0, ny, x1 - x0, 3);
+    }
+    // posters: a framed coin, a framed star
+    let n = 0;
+    for (const sx of [-1, 1]) for (const px of [7.2, 16]) {
+      const x = X(sx * px) - 12, y = Y(9.2), c = mix(n % 2 ? P.accentA : P.accentB, wallA, 0.45);
+      g.fillStyle = "#0b0d12"; g.fillRect(x - 2, y - 2, 28, 36);
+      g.fillStyle = c; g.fillRect(x, y, 24, 32);
+      g.fillStyle = mix(c, "#000000", 0.3); for (let k = 0; k < 32; k += 6) g.fillRect(x, y + k, 24, 2);
+      g.fillStyle = mix(P.gold || "#ffcf4a", wallA, 0.3); g.beginPath(); g.arc(x + 12, y + 13, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#0b0d12"; g.fillRect(x + 11, y + 9, 2, 9); g.fillRect(x + 4, y + 25, 16, 3);
+      n++;
+    }
+    // wainscot and a rail
+    g.fillStyle = low; g.fillRect(0, Y(2.2), W, H);
+    g.fillStyle = mix(low, "#000000", 0.3); for (let x = 12; x < W; x += 32) g.fillRect(x, Y(1.6), 2, Y(WY0) - Y(1.6));
+    g.fillStyle = rail; g.fillRect(0, Y(2.2), W, 3);
+  });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(WW, WH), new THREE.MeshBasicMaterial({ map: wallTex }));
+  wall.position.set(0, WY0 + WH / 2, WZ); room.add(wall);
+  // arcade carpet: dark checks with bright specks
+  const carpetTex = pixTex(64, 64, g => {
+    g.fillStyle = mix(P.bg, "#000000", 0.45); g.fillRect(0, 0, 64, 64);
+    g.fillStyle = mix(P.bg, "#000000", 0.2); for (let y = 0; y < 64; y += 16) for (let x = (y / 16) % 2 * 16; x < 64; x += 32) g.fillRect(x, y, 16, 16);
+    let sd = 3; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 40; i++) { g.fillStyle = mix([P.accentA, P.accentB, P.trim][i % 3], P.bg, 0.5); g.fillRect(Math.floor(r() * 64), Math.floor(r() * 64), 2, 1); }
+  });
+  carpetTex.wrapS = carpetTex.wrapT = THREE.RepeatWrapping; carpetTex.repeat.set(12, 6);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(WW, 24), new THREE.MeshBasicMaterial({ map: carpetTex }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, WY0 + 0.01, WZ + 12); room.add(floor);
+  // two neighbouring cabinets, half in shadow
+  const screenTex = pixTex(32, 24, g => {
+    g.fillStyle = "#06080c"; g.fillRect(0, 0, 32, 24);
+    g.fillStyle = P.accentB; for (let y = 3; y < 22; y += 3) g.fillRect(3 + (y * 7) % 9, y, 8 + (y * 5) % 14, 1);
+    g.fillStyle = P.gold || "#ffcf4a"; g.fillRect(14, 9, 4, 4);
+  });
+  const bodyMat = new THREE.MeshBasicMaterial({ color: hex(mix(P.cabinet2 || P.cabinet, P.bg, 0.6)) });
+  const sideMat = new THREE.MeshBasicMaterial({ color: hex(mix(P.cabinet2 || P.cabinet, "#000000", 0.7)) });
+  for (const sx of [-1, 1]) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 11, 4), [sideMat, sideMat, bodyMat, bodyMat, bodyMat, bodyMat]);
+    body.position.y = 5.5; g.add(body);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.8), new THREE.MeshBasicMaterial({ map: screenTex }));
+    scr.position.set(0, 7.2, 2.01); g.add(scr);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.1, 0.3), new THREE.MeshBasicMaterial({ color: hex(mix(sx < 0 ? P.accentA : P.accentB, P.bg, 0.4)) }));
+    sign.position.set(0, 10.4, 2.1); g.add(sign);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.4, 1.4), new THREE.MeshBasicMaterial({ color: hex(mix(P.trim, P.bg, 0.55)) }));
+    deck.position.set(0, 4.9, 2.5); g.add(deck);
+    g.position.set(sx * 13.5, WY0, WZ + 2); g.rotation.y = -sx * 0.22; room.add(g);
+  }
+}
+
 // Pusher (kinematic)
 const pusherBody = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, PUSH_TOP / 2 + 0.01, PUSH_BACK));
 world.createCollider(RAPIER.ColliderDesc.cuboid(HALF_W - 0.02, PUSH_TOP / 2, PUSH_HALF_D).setFriction(0.35), pusherBody);
@@ -2169,7 +2278,7 @@ function onSlot(c, mult, slot) {
   }
   if (mult === 0) {
     if (Math.random() < luckyZero()) { mult = 1; base = 1; popAt(at, "SAVED", ""); sfx.lucky(); }
-    else { popAt(at, "×0", "lost"); sfx.lost(); return; }
+    else { popAt(at, "×0", "lost"); sfx.lost(); sparkAt3(at, 4, ["#6b778a", "#3a4458"], 60, 2); return; }
   }
   // Hand the coin to the pusher, standing on edge, now worth its multiplier
   _eq.setFromAxisAngle(new THREE.Vector3(0, 0, 1), c.a).multiply(_qx);
@@ -2199,7 +2308,8 @@ function onSlot(c, mult, slot) {
   // show the coin's own value (what's printed on it); payout bonuses like Golden Touch only apply when it falls off the front
   popAt(at, coin.value !== mult ? `×${mult} = ${fmtV(coin.value)}` : "×" + mult, base === 5 ? "big" : "");
   if (base === 5) { stats.jackpots++; if (lvl("reels")) reelQueue = Math.min(reelQueue + 1, 5); }
-  if (base === 5) sfx.bonus(); else if (base === 3) sfx.win(1); else sfx.click();
+  sparkAt3(at, base === 5 ? 28 : base === 3 ? 14 : 5, base === 5 ? GOLDS : base === 3 ? ["#3fd0c0", "#b8fff4", "#ffffff"] : ["#ffffff", "#c8d0dc"], base === 5 ? 280 : base === 3 ? 190 : 110, base === 5 ? 4 : 3, 70);
+  if (base === 5) { shake(false); sfx.kaChing(1.1); setTimeout(() => sfx.bonus(), 140); } else if (base === 3) sfx.kaChing(0.6); else sfx.click();
 }
 
 let warm = false, lastDrop = 0, holding = false;
@@ -2221,7 +2331,7 @@ function dropCoin(manual = true) {
   const now = performance.now();
   if (now - lastDrop < dropCooldown() * (eventOn("frenzy") ? 0.35 : 1) * 1000) return;
   lastDrop = now;
-  dropped++; lastDropPlay = stats.playTime || 0;
+  dropped++; lastDropPlay = stats.playTime || 0; if (manual) tutEvent("drop");
   // a coin costs what it's worth; if you can't afford a full one, you drop the biggest coin you can afford
   let value = coinValue();
   if (eventOn("frenzy") || Math.random() < freeDrop()) { popAt(new THREE.Vector3(aimX, BOARD.dropY + 0.5, BOARD_Z), "FREE", ""); if (!eventOn("frenzy")) sfx.free(); }
@@ -2229,7 +2339,7 @@ function dropCoin(manual = true) {
   if (manual && hotOn()) { hot = Math.min(HOT_MAX, hot + 1); lastManual = now; stats.hotMax = Math.max(S("hotMax"), Math.round(hot)); }
   const bc = boardDrop(board, aimX + (Math.random() - 0.5) * 0.04); bc.v = value; bc.hh = hotMult();
   if (Math.random() < doubleDrop()) setTimeout(() => { boardDrop(board, (Math.random() - 0.5) * BOARD.aimMax * 2).v = coinValue(); popAt(new THREE.Vector3(0, BOARD.dropY + 0.4, BOARD_Z), "FREE COIN", ""); sfx.extra(); }, 180);
-  sfx.drop();
+  sfx.drop(); sparkAt3(new THREE.Vector3(aimX, BOARD.dropY, BOARD_Z), 6, ["#ffffff", P.gold || "#ffd24a"], 90, 2, 40);
   refreshHud();
 }
 
@@ -2260,7 +2370,21 @@ addEventListener("keyup", e => { keys[e.code] = false; });
 
 // ---------- Sound (chiptune blips, starts after first interaction) ----------
 const sfx = (() => {
-  let ac = null;
+  let ac = null, busNode = null, nz = null;
+  // every effect goes through one bus with a gentle compressor, so stacked hits stay loud without clipping
+  const bus = () => {
+    if (!busNode) { const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.knee.value = 8; c.ratio.value = 4; c.attack.value = 0.002; c.release.value = 0.15;
+      busNode = ac.createGain(); busNode.gain.value = 1.15; busNode.connect(c).connect(ac.destination); }
+    return busNode;
+  };
+  const noise = (vol, hp, len, when = 0) => {
+    if (!ac || !settings.sound || settings.volume <= 0) return;
+    if (!nz) { nz = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate); const d = nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const t = ac.currentTime + when, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = nz; f.type = "highpass"; f.frequency.value = hp;
+    g.gain.setValueAtTime(vol * settings.volume * 1.4, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(f).connect(g).connect(bus()); src.start(t); src.stop(t + len + 0.01);
+  };
   const tone = (freq, dur, type = "square", vol = 0.05, when = 0) => {
     if (!ac) return;
     const t = ac.currentTime + when;
@@ -2269,7 +2393,7 @@ const sfx = (() => {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     if (!settings.sound || settings.volume <= 0) return;
     g.gain.setValueAtTime(vol * settings.volume * 1.4, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+    o.connect(g).connect(bus()); o.start(t); o.stop(t + dur);
   };
   // a pitch slide from f1 to f2 (boings, whooshes, sad trombones)
   const slide = (f1, f2, dur, type = "square", vol = 0.05, when = 0) => {
@@ -2277,7 +2401,7 @@ const sfx = (() => {
     const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
     g.gain.setValueAtTime(vol * settings.volume * 1.4, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g).connect(bus()); o.start(t); o.stop(t + dur + 0.02);
   };
   const seq = (notes, gap, dur, type, vol) => notes.forEach((f, i) => tone(f, dur, type, vol, i * gap));
   // frequent bonus sounds play at most a few times a second, so busy boards don't machine-gun them
@@ -2295,6 +2419,20 @@ const sfx = (() => {
     extra() { if (!ok("extra", 150)) return; tone(1319, 0.06, "square", 0.04); tone(1976, 0.25, "square", 0.04, 0.06); },   // ka-ching
     golden() { if (!ok("golden", 250)) return; tone(2637, 0.4, "sine", 0.06); tone(3951, 0.25, "sine", 0.025); },            // bell
     kaching() { seq([1319, 1760, 2637], 0.05, 0.12, "square", 0.04); },
+    // the big one: a metal "ka" with some body, then a bright two-bell "ching" that rings out; the music ducks under it
+    kaChing(k = 1) {
+      if (!ok("kaChing", 90)) return;
+      const v = 0.05 * k;
+      noise(v * 1.8, 3000, 0.035); slide(460, 150, 0.07, "triangle", v * 1.8); tone(1046, 0.035, "square", v * 0.5);
+      tone(2637, 0.16, "square", v * 0.55, 0.05); tone(2648, 0.2, "triangle", v * 1.1, 0.05);
+      tone(3951, 0.55, "triangle", v * 1.2, 0.1); tone(3939, 0.55, "sine", v * 0.9, 0.1); tone(5274, 0.3, "sine", v * 0.35, 0.1);
+      noise(v * 0.5, 8000, 0.22, 0.1);
+      music.duck(k);
+    },
+    // a coin dropping into the tray: a short bright ting
+    coin(v) { if (!ok("coin", 70)) return; const b = v > 1 ? 1 : 0.6; tone(2093 + Math.random() * 60, 0.06, "square", 0.02 * b); tone(3136, 0.18, "triangle", 0.04 * b, 0.025); },
+    // banking: the coins pour out
+    rattle(n) { const k = Math.min(10, 3 + Math.floor(n / 4)); for (let i = 0; i < k; i++) tone(1500 + Math.random() * 1500, 0.035, "square", 0.018, 0.14 + i * 0.035); },
     tick() { if (!ok("tick", 120)) return; tone(1500, 0.03, "triangle", 0.03); },
     stack() { tone(700 + Math.random() * 200, 0.06, "square", 0.035); tone(1200, 0.05, "triangle", 0.025, 0.04); },
     crash() { slide(600, 80, 0.5, "sawtooth", 0.05); for (let i = 0; i < 6; i++) tone(300 + Math.random() * 900, 0.05, "square", 0.025, 0.05 + i * 0.06); },
@@ -2422,7 +2560,13 @@ const music = (() => {
       pick(false); nextT = ac.currentTime + 0.1; timer = setInterval(schedule, 25);
     },
     stop() { if (!timer) return; clearInterval(timer); timer = null; out.disconnect(); out = null; },
-    volume() { if (out) out.gain.value = settings.music ? settings.musicVol * 0.9 : 0; },
+    // dip under a big sound effect for a moment
+    duck(k = 1) {
+      if (!out || !ac || !settings.music) return;
+      const t = ac.currentTime, base = settings.musicVol * 0.9, g = out.gain;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(base * Math.max(0.3, 0.6 - 0.15 * k), t + 0.02); g.linearRampToValueAtTime(base, t + 0.5);
+    },
+    volume() { if (out) { out.gain.cancelScheduledValues(0); out.gain.value = settings.music ? settings.musicVol * 0.9 : 0; } },
     toggle(on) { if (cg.mute) on = false; settings.music = on; saveSettings(); if (on) { sfx.unlock(); this.start(sfx.ctx); } this.volume(); },
     skip() { if (!ac) return; pick(true); nextT = ac.currentTime + 0.1; },
   };
@@ -2452,6 +2596,36 @@ function popAt(pos, text, cls = "") {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 1100);
 }
+
+// ---------- Juice: pixel sparks, a little shake, flashes ----------
+// Square sparks on a 2D layer over the game; calm mode and reduced motion get fewer sparks and no shake.
+const fxCan = document.createElement("canvas"); fxCan.className = "fxLayer"; fxCan.setAttribute("aria-hidden", "true"); document.body.appendChild(fxCan);
+const fxG = fxCan.getContext("2d"), sparks = []; let fxDirty = false;
+function fxSize() { const d = Math.min(devicePixelRatio || 1, 2); fxCan.width = Math.round(innerWidth * d); fxCan.height = Math.round(innerHeight * d); fxG.setTransform(d, 0, 0, d, 0, 0); }
+fxSize(); addEventListener("resize", fxSize);
+const calmFx = () => settings.calm || matchMedia("(prefers-reduced-motion: reduce)").matches;
+function sparkAt(x, y, n, colors, speed = 160, size = 3, up = 0) {
+  if (calmFx()) n = Math.ceil(n / 3);
+  n = Math.min(n, 500 - sparks.length);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = speed * (0.35 + Math.random() * 0.65);
+    sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - up, life: 0.4 + Math.random() * 0.4, t: 0, c: colors[i % colors.length], s: Math.random() < 0.3 ? size * 2 : size });
+  }
+}
+function sparkAt3(pos, ...a) { tmpV.copy(pos).project(camera); sparkAt((tmpV.x + 1) / 2 * innerWidth, (1 - tmpV.y) / 2 * innerHeight, ...a); }
+function shake(big) { if (calmFx()) return; const g = $("game"); g.classList.remove("shake", "big"); void g.offsetWidth; g.classList.add("shake"); if (big) g.classList.add("big"); }
+function drawFx(dt) {
+  if (!sparks.length) { if (fxDirty) { fxG.clearRect(0, 0, innerWidth, innerHeight); fxDirty = false; } return; }
+  fxG.clearRect(0, 0, innerWidth, innerHeight); fxDirty = true;
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i]; p.t += dt;
+    if (p.t >= p.life) { sparks.splice(i, 1); continue; }
+    p.vy += 560 * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt;
+    fxG.globalAlpha = Math.min(1, 2.2 * (1 - p.t / p.life)); fxG.fillStyle = p.c; fxG.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+  }
+  fxG.globalAlpha = 1;
+}
+const GOLDS = [P.gold || "#ffd24a", "#ffffff", "#ffb43c"];
 
 // ---------- Machine helpers ----------
 let pusherT = 0; // pusher phase, in strokes
@@ -2484,7 +2658,7 @@ function stepPhysics(counting) {
         if (c.mystery) flyToVault(new THREE.Vector3(t.x, t.y, t.z), v, c.value, { mult });
         else if (v > 0) flyToVault(new THREE.Vector3(t.x, t.y, t.z), v, c.value);
         stats.bestCoin = Math.max(S("bestCoin"), v); if (c.mystery && mult >= 25) stats.myst25 = S("myst25") + 1; if (c.mystery && mult === 0) stats.myst0n = S("myst0n") + 1;
-        sfx.win(v);
+        sfx.coin(v); sparkAt3(new THREE.Vector3(t.x, 0, FLOOR_FRONT + 0.4), v > 1 ? 8 : 4, GOLDS, 130, 2, 90);
       } else {
         popAt(new THREE.Vector3(t.x, 0, t.z), "LOST", "lost"); stats.lost = S("lost") + 1;
         sfx.lost();
@@ -2727,7 +2901,7 @@ function buy(T, u) {
   if (u.id === "magnetpeg") setTimeout(() => { if (fillPegs().length) { drawSpecialPegs(); save(); } }, 0);
   const c = T.cost(u);
   if (nodeState(T, u) !== "open" || T.lv(u.id) >= u.max || T.has() < c) return;
-  T.pay(c); T.set(u.id, T.lv(u.id) + 1); stats.buys = S("buys") + 1;
+  T.pay(c); T.set(u.id, T.lv(u.id) + 1); stats.buys = S("buys") + 1; tutEvent("buy");
   applyUpgrades(); sfx.bonus(); save(); refreshHud(); renderTree();
   if (u.peg && fillPegs().length) {
     drawSpecialPegs(); save();
@@ -3981,6 +4155,7 @@ function addTrayCoin(v, x, faceVal = v, face = null, y = null, vy = 40, myst = n
 // empty the tray into your coins: the floor opens and the coins drop out the bottom
 function bankTray(auto) {
   const live = trayLive(); if (!live.length) return;
+  tutEvent("bank");
   let amt = 0;
   for (const c of live) { amt += c.v; c.out = true; c.vy = 30 + Math.random() * 40; c.vx = 0; }
   stats.banks = S("banks") + 1;
@@ -3990,7 +4165,17 @@ function bankTray(auto) {
   bank += amt + bonus; bankedFx = 1.2;
   if (bonus > 0) setTimeout(() => sfx.kaching(), 120);
   $("jarUnit").textContent = `${auto === true ? "Tray full: banked" : auto ? "Quick Bank:" : "Banked"} +${fmtV(amt + bonus)}${bonus ? ` (bonus ${fmtV(bonus)})` : ""}`;
-  sfx.bonus(); refreshHud(); save(); updateTrayHud();
+  sfx.kaChing(auto === true ? 1 : 1.4); sfx.rattle(live.length); refreshHud(); save(); updateTrayHud();
+  bankFx(amt + bonus, live.length, auto === true);
+}
+function bankFx(v, n, quiet) {
+  const vault = $("vault"), r = vault.getBoundingClientRect(), br = $("bankBtn").getBoundingClientRect();
+  vault.classList.remove("flash"); void vault.offsetWidth; vault.classList.add("flash");
+  sparkAt(br.left + br.width / 2, br.top + br.height / 2, Math.min(60, 16 + n), GOLDS, 320, 4, 160);
+  if (!quiet) shake(n >= 10);
+  const el = document.createElement("div"); el.className = "bankPop"; el.textContent = "+" + fmtV(v);
+  el.style.left = (r.left + r.width / 2) + "px"; el.style.top = (r.top + 6) + "px";
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1300);
 }
 function updateTrayHud() {
   const n = trayLive().length, v = trayValue();
@@ -4660,7 +4845,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.1);
   { const r = jar.getBoundingClientRect(); trayTopPx = compactOn || document.hidden || !r.height ? Infinity : r.top + 2; }
   if (!titleOpen) tick(dt);
-  updateJar(dt); drawFlyers(dt); drawFlipCoin(dt); if (!$("towerPanel").hidden) drawTower(dt);
+  updateJar(dt); drawFlyers(dt); drawFx(dt); drawFlipCoin(dt); if (!$("towerPanel").hidden) drawTower(dt);
   if (!$("scratchPanel").hidden && !scratchCard && scratchLeft() !== lastScrSec) { lastScrSec = scratchLeft(); renderScratchButton(); }
   const coolFrac = Math.min(1, (performance.now() - lastDrop) / (dropCooldown() * 1000));
   $("coolBar").style.width = Math.round(coolFrac * 100) + "%";
@@ -4993,50 +5178,69 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) cloud
 if (syncReady() && settings.cloud) loadFirebase().catch(() => {});
 
 // ---------- Tutorial ----------
-// Six short steps, shown once on your first game; replay it from Menu → Settings.
+// Three pointers on your first game, each one cleared by doing it: drop a coin, BANK the tray, buy an upgrade.
+// Nothing is blocked while they show. Replay them from Menu → Settings.
+const touchy = () => matchMedia("(pointer: coarse)").matches;
 const TUT = [
-  { title: "Welcome to Coin Cascade", text: "Drop coins onto the pegs. They bounce into a slot that multiplies them, then ride the pusher off the front and into your tray. Earn coins, upgrade the machine, and keep it growing." },
-  { title: "Drop coins", text: () => matchMedia("(pointer: coarse)").matches ? "Tap the board to drop a coin, or hold to keep dropping. The gold coin at the top fills up when your next drop is ready." : "Click the board or press Space to drop a coin; hold to keep dropping. The gold coin at the top fills up when your next drop is ready.", spot: "drop" },
-  { title: "Your coins", text: "Each drop costs coins, and regen slowly tops you up. THIS RUN counts what you've earned since your last rebirth.", spot: ".top .counters" },
-  { title: "The coin tray", text: "Coins that fall off the pusher land in the tray. Press BANK to turn them into coins you can spend. A full tray banks itself.", spot: "#vault" },
-  { title: "The menus", text: PORTAL
-    ? "Upgrades makes the machine better, Arcade has the mini-games, Goals has achievements and challenges, Prestige is for rebirths, and Menu has settings."
-    : "Upgrades makes the machine better, Arcade has the gambles, Goals has achievements and challenges, Prestige is for rebirths, and Menu has settings and cloud save.", spot: "#rail" },
-  { title: "The aim of the game", text: "Earn 1,000 coins in a run, then rebirth for tokens. Tokens buy permanent upgrades, so every run goes further than the last. Later you'll ascend for gems. Have fun!" },
+  { id: "drop", title: "Drop a coin", text: () => touchy() ? "Tap or hold on the board to drop coins." : "Click the board (or press Space) to drop coins. Hold to keep dropping.", spot: "drop", side: "down", cardAt: "#vault" }, // the card sits on the empty tray, not over the board
+  { id: "bank", title: "Bank your winnings", text: "Coins pushed off the front land in your tray. Press BANK to spend them.", spot: "#bankBtn" },
+  { id: "shop", title: "Upgrade the machine", text: "Open UPGRADES to spend your coins.", spot: '.rb[data-sec="up"]' },
+  { id: "buy", title: "Buy your first upgrade", text: "Press a price to buy it. Every upgrade makes the machine earn faster.", spot: "buy", side: "down" },
 ];
-let tutI = -1;
+var tutI = -1, tutDrops = 0, tutRaf = 0; // var: the game can report events before this line has run
 function tutSpotRect(spot) {
-  if (spot === "drop") { // around the coin waiting at the top of the board
+  if (spot === "drop") { // the top of the board, where coins drop from
     tmpV.set(ghost.position.x, ghost.position.y, ghost.position.z).project(camera);
-    const x = (tmpV.x + 1) / 2 * innerWidth, y = (1 - tmpV.y) / 2 * innerHeight, r = Math.max(36, Math.min(innerWidth, innerHeight) * 0.08);
-    return { left: x - r * 2.2, top: y - r, width: r * 4.4, height: r * 3.2 };
+    const x = (tmpV.x + 1) / 2 * innerWidth, y = (1 - tmpV.y) / 2 * innerHeight, r = Math.max(22, Math.min(innerWidth, innerHeight) * 0.05);
+    return { left: x - r * 2.4, top: y - r, width: r * 4.8, height: r * 2 };
   }
-  const el = spot && document.querySelector(spot); return el ? el.getBoundingClientRect() : null;
+  if (spot === "buy") {
+    const el = [...document.querySelectorAll("#tree .urow .bb, #tree .treeInfo button")].find(e => !e.disabled && e.offsetParent) || $("tree");
+    return el.getBoundingClientRect();
+  }
+  const el = spot && (document.querySelector(spot) || (spot.includes("data-sec") && [...document.querySelectorAll(".rb")].find(x => /upgrades/i.test(x.textContent))));
+  return el ? el.getBoundingClientRect() : null;
+}
+function placeTut() {
+  if (tutI < 0) return;
+  if (TUT[tutI].id === "buy" && $("tree").hidden) { showTut(tutI - 1); } // closed the shop: point back at the button
+  else if (TUT[tutI].id === "shop" && !$("tree").hidden && sectionOf(treeId) === "up") showTut(tutI + 1);
+  const st = TUT[tutI], r = tutSpotRect(st.spot), ring = $("tutRing"), arrow = $("tutArrow"), card = $("tutCard");
+  if (!r) { tutRaf = requestAnimationFrame(placeTut); return; }
+  Object.assign(ring.style, { left: r.left - 5 + "px", top: r.top - 5 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px" });
+  const W = innerWidth, H = innerHeight, cw = card.offsetWidth, ch = card.offsetHeight, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  // the arrow goes where there's room: below the drop zone, left of the side rail, otherwise above the target
+  let side = st.side || (r.top > ch + 70 ? "above" : r.left > cw + 70 ? "right" : "down");
+  let ax, ay, kx, ky;
+  if (side === "down") { // arrow below the target pointing up at it, card under the arrow
+    ax = cx; ay = r.top + r.height + 30; kx = cx - cw / 2; ky = ay + 24;
+  } else if (side === "right") { ax = r.left - 30; ay = cy; kx = ax - 24 - cw; ky = cy - ch / 2; }
+  else { ax = cx; ay = r.top - 30; kx = cx - cw / 2; ky = ay - 24 - ch; }
+  if (st.cardAt) { const v = document.querySelector(st.cardAt)?.getBoundingClientRect(); if (v && v.height) { kx = v.left + v.width / 2 - cw / 2; ky = v.top + v.height / 2 - ch / 2; } }
+  arrow.className = "tutArrow " + (side === "down" ? "up" : side === "right" ? "right" : "");
+  Object.assign(arrow.style, { left: ax + "px", top: ay + "px" });
+  Object.assign(card.style, { left: Math.max(10, Math.min(W - cw - 10, kx)) + "px", top: Math.max(10, Math.min(H - ch - 10, ky)) + "px" });
+  tutRaf = requestAnimationFrame(placeTut);
 }
 function showTut(i) {
   tutI = i; const st = TUT[i]; if (!st) return endTut(true);
   $("tut").hidden = false;
-  $("tutStep").textContent = `${i + 1} / ${TUT.length}`; $("tutTitle").textContent = st.title;
+  $("tutStep").textContent = `TIP ${i + 1} / ${TUT.length}`; $("tutTitle").textContent = st.title;
   $("tutText").textContent = typeof st.text === "function" ? st.text() : st.text;
-  $("tutNext").textContent = i === TUT.length - 1 ? "LET'S GO" : "NEXT"; $("tutSkip").hidden = i === TUT.length - 1;
-  const r = tutSpotRect(st.spot), spot = $("tutSpot"), card = $("tutCard");
-  spot.classList.toggle("none", !r);
-  if (r) Object.assign(spot.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" });
-  else Object.assign(spot.style, { left: innerWidth / 2 + "px", top: innerHeight / 2 + "px" });
-  // the card goes on whichever side of the highlight has more room
-  const mid = r ? r.top + r.height / 2 : innerHeight / 2;
-  card.style.top = card.style.bottom = "";
-  if (!r) card.style.top = "30%";
-  else if (mid > innerHeight / 2) card.style.top = Math.max(12, r.top - 18 - card.offsetHeight) + "px";
-  else card.style.top = Math.min(innerHeight - card.offsetHeight - 12, r.top + r.height + 18) + "px";
-  $("tutNext").focus();
+  cancelAnimationFrame(tutRaf); placeTut();
 }
-function startTut() { if (titleOpen) return; $("tree").hidden || setPanel(false); $("toast").hidden = true; window.__tutOn = true; showTut(0); }
-// finishing the tour covers BANK (step 4); skipping it leaves the BANK tip to show on the first coin in the tray
-function endTut(done) { tutI = -1; window.__tutOn = false; $("tut").hidden = true; settings.seenTut = true; if (done === true) settings.seenBank = true; saveSettings(); }
-$("tutNext").addEventListener("click", () => { sfx.click?.(); showTut(tutI + 1); });
+// the game tells the tutorial what just happened
+function tutEvent(what) {
+  if (!(tutI >= 0)) return;
+  const id = TUT[tutI].id;
+  if (what === "drop" && id === "drop" && ++tutDrops >= 2) { sfx.click?.(); showTut(tutI + 1); }
+  else if (what === "bank" && (id === "bank" || id === "drop")) { sfx.click?.(); showTut(TUT.findIndex(t => t.id === "shop")); }
+  else if (what === "buy") endTut(true);
+}
+function startTut() { if (titleOpen) return; $("tree").hidden || setPanel(false); $("toast").hidden = true; window.__tutOn = true; tutDrops = 0; showTut(0); }
+// finishing the tips covers BANK; skipping them leaves the BANK tip to show on the first coin in the tray
+function endTut(done) { tutI = -1; cancelAnimationFrame(tutRaf); window.__tutOn = false; $("tut").hidden = true; settings.seenTut = true; if (done === true) settings.seenBank = true; saveSettings(); }
 $("tutSkip").addEventListener("click", () => endTut(false));
-addEventListener("resize", () => { if (tutI >= 0) showTut(tutI); });
 
 // ---------- Portrait only on phones ----------
 // Installed apps and full-screen pages can lock the screen; elsewhere the "turn your phone upright" screen covers the game.

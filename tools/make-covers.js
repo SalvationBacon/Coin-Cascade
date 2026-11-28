@@ -51,7 +51,7 @@ function serve() {
 
 // hide everything that isn't the machine (the tray is part of the cabinet, so it stays)
 const HIDE_HUD = `.top, .rail, #tree, .hint, .toast, #toast, .ver, #title, .title, #welcome, #tut, .eventBanner, .placeBanner, .reels, #reels,
-  .tiltBtn, .chBadge, #zoomBar, .overlay, #loading, .pop { display: none !important; } #jarUnit, #jarCount { visibility: hidden !important; }`;
+  .tiltBtn, .chBadge, #zoomBar, .overlay, #loading, .pop, .bankPop, .fxLayer { display: none !important; } #jarUnit, #jarCount { visibility: hidden !important; }`;
 
 async function openGame(browser, w, h, scale, manualClock) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
@@ -159,7 +159,7 @@ const savePng = (dataURL, file) => fs.writeFileSync(file, Buffer.from(dataURL.sp
 
 (async () => {
   fs.mkdirSync(outDir, { recursive: true });
-  const srv = await serve(), url = `http://127.0.0.1:${srv.address().port}/index.html`;
+  const srv = await serve(), url = `http://127.0.0.1:${srv.address().port}/index.html#noroom`; // no arcade room: the machine is cut out by its background colour
   const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 
   // 1. a big, sharp render of the cabinet mid-play
