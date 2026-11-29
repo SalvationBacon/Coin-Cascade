@@ -127,6 +127,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); overfl
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 #privacy { z-index: 60; }
+#endCard, #welcome { z-index: 40; } /* above the floating popups */
 #privacy .card { max-width: min(460px, calc(100vw - 32px)); text-align: left; max-height: min(78vh, 520px); overflow: auto; }
 #privacy .card h2 { text-align: center; }
 #privacy .card p { text-align: left; margin: 0 0 12px; }
@@ -765,6 +766,9 @@ html.land .eventBanner, html.land .placeBanner, html.land .toast { left: calc(va
   <div class="tutCard box" id="tutCard" role="status" aria-live="polite"><b id="tutStep"></b><h2 id="tutTitle"></h2><p id="tutText"></p>
     <div class="row"><button id="tutSkip" type="button">SKIP TIPS</button></div></div></div>
 <div class="rotate" id="rotate" aria-live="polite"><div class="rotIcon" aria-hidden="true"></div><p>Turn your phone upright to play</p></div>
+<div class="overlay" id="endCard" hidden><div class="card box"><h2>You've finished the machine!</h2><p id="endStats"></p>
+  <p>Every Workshop upgrade is maxed. From here Coin Cascade is endless: the new ENDLESS tab (in Prestige) has Overclock, Gem Forge, Token Mint and Challenge Ladder, with no top level, and every rebuild still raises your Machine Mark. Thanks for playing this far!</p>
+  <div class="row"><button id="endOpen" type="button">OPEN ENDLESS</button><button id="endKeep" class="quit" type="button">KEEP PLAYING</button></div></div></div>
 <div class="overlay" id="welcome" hidden><div class="card box"><h2>Welcome back</h2><p id="welcomeText"></p><button id="welcomeOk" type="button">COLLECT</button></div></div>
 <div class="toast box" id="toast" hidden><b id="toastTitle"></b><span id="toastText"></span></div>
 <div class="eventBanner box" id="eventBanner" hidden><b id="evName"></b><span id="evDesc"></span></div>
@@ -809,6 +813,12 @@ function friendly(m) {
 }
 </script>
 <script type="module">
+// Phones can wipe a page's canvases while it's in the background. Every canvas the game makes reports it, so the
+// game can reload itself cleanly when you come back (see "Graphics wiped in the background" further down).
+window.__gfxLost = false;
+{ const mark = () => { window.__gfxLost = true; }, ce = document.createElement.bind(document);
+  document.createElement = (t, o) => { const el = ce(t, o); if (String(t).toLowerCase() === "canvas") el.addEventListener("contextlost", mark); return el; };
+  for (const c of document.querySelectorAll("canvas")) c.addEventListener("contextlost", mark); }
 // Load each library from the copy shipped with the game, then from a public CDN if this file is on its own.
 async function loadFrom(urls) {
   let err;
@@ -1153,7 +1163,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.41.1";
+const VERSION = "1.42.0";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -2602,6 +2612,22 @@ cg.applyMute();
 
 // Go silent when the game is out of sight (app switched away, phone locked, tab in the background) and carry on when it's back.
 // Phones otherwise keep an installed web app's audio running after you leave it.
+// ---------- Graphics wiped in the background ----------
+// Android can throw away the game's graphics memory while it's in the background. Three.js brings the 3D back, but every
+// texture drawn on a canvas (coin faces, the board, the room, the reels, the tray) comes back black or blank. Rather than
+// redraw each one, the game saves and reloads when that has happened. Two checks: the browser's "context lost" events,
+// and a look at one pixel of the board canvas, which is never transparent while it's intact.
+renderer.domElement.addEventListener("webglcontextlost", () => { window.__gfxLost = true; try { save(); } catch {} });
+function boardWiped() { try { return boardCanvas.getContext("2d").getImageData(2, 2, 1, 1).data[3] === 0; } catch { return false; } }
+function recoverGfx() {
+  if (document.hidden || saveBlocked) return;
+  if (!window.__gfxLost && !boardWiped()) return;
+  try { save(); } catch {}
+  saveBlocked = true; location.reload();
+}
+renderer.domElement.addEventListener("webglcontextrestored", () => setTimeout(recoverGfx, 100));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(recoverGfx, 400); });
+addEventListener("pageshow", () => setTimeout(recoverGfx, 400));
 function quietWhenHidden(hidden) { const ac = sfx.ctx; if (!ac) return; try { if (hidden) ac.suspend(); else ac.resume(); } catch {} }
 document.addEventListener("visibilitychange", () => quietWhenHidden(document.hidden));
 addEventListener("pagehide", () => quietWhenHidden(true));
@@ -2841,7 +2867,7 @@ const AUPGRADES = [
 const RB_AT = 30; // gems earned since the last rebuild
 const partGain = () => gemsRb < RB_AT ? 0 : Math.floor(2 * Math.sqrt(gemsRb / RB_AT) * Math.pow(1.15, wl("lathe")));
 const WUPGRADES = [
-  { id: "plating", name: "Gold Plating", x: 0, y: 0, parent: null, max: 10, base: 1, grow: 1.7, text: l => `All payouts +${50 * l}%` },
+  { id: "plating", name: "Gold Plating", x: 0, y: 0, parent: null, max: 10, base: 1, grow: 1.4, text: l => `All payouts +${50 * l}%` },
   { id: "jack10", name: "×10 Jackpot", x: 0, y: -1, parent: "plating", max: 1, base: 3, grow: 1, text: l => l ? "The jackpot slot is a ×10" : "The jackpot slot is a ×5" },
   { id: "edges", name: "Golden Edges", x: -1, y: -1, parent: "jack10", max: 3, base: 3, grow: 2, text: l => `The ×3 slots pay +${l} more` },
   { id: "zeros", name: "No More Zeros", x: 1, y: -1, parent: "jack10", max: 2, base: 4, grow: 2, text: l => `The ×0 slots pay ×${l} (with Coin Pockets: pockets pay +${l}× instead)` },
@@ -2853,14 +2879,14 @@ const WUPGRADES = [
   { id: "tokpress", name: "Token Press", x: -1, y: 1, parent: "blueprints", max: 5, base: 2, grow: 2, text: l => `+${100 * l}% tokens per rebirth` },
   { id: "tokvault", name: "Token Vault", x: -1, y: 2, parent: "tokpress", max: 5, base: 3, grow: 2, text: l => `Start each ascension with ${10 * l}% of the tokens you earned in the last one` },
   { id: "pegmover", name: "Peg Mover", x: 0, y: 2, parent: "magnetpeg", max: 1, base: 3, grow: 1, text: l => l ? "Move any special peg wherever you like. Use it from here or the Arcade." : "You can't move special pegs" },
-  { id: "magnetpeg", name: "Magnet Pegs", x: 0, y: 1, parent: "plating", get max() { return 2 + wl("morepegs"); }, base: 3, grow: 3, text: l => l ? `${l} magnet peg${l > 1 ? "s" : ""} on random pegs: coins that touch one get pulled toward the jackpot` : "No magnet pegs" },
+  { id: "magnetpeg", name: "Magnet Pegs", x: 0, y: 1, parent: "plating", get max() { return 2 + wl("morepegs"); }, base: 3, grow: 2, text: l => l ? `${l} magnet peg${l > 1 ? "s" : ""} on random pegs: coins that touch one get pulled toward the jackpot` : "No magnet pegs" },
   { id: "neigh", name: "Lucky Neighbours", x: 2, y: -1, parent: "zeros", max: 2, base: 5, grow: 2.5, text: l => l ? `The slots beside the jackpot pay at least ×${1 + l}` : "The slots beside the jackpot pay their usual amount" },
   // the Forge: endless upgrades with no top level, so the Workshop always has something to buy
-  { id: "overclock", name: "Overclock", x: 3, y: 0, parent: "motor", max: Infinity, base: 4, grow: 1.5, text: l => `All payouts ×${fmtV(Math.pow(1.25, l))}` },
-  { id: "gemforge", name: "Gem Forge", x: -2, y: 1, parent: "gempress", max: Infinity, base: 5, grow: 1.6, text: l => `Gems per ascension ×${fmtV(Math.pow(1.2, l))}` },
-  { id: "tokmint", name: "Token Mint", x: -2, y: 2, parent: "tokvault", max: Infinity, base: 4, grow: 1.55, text: l => `Tokens per rebirth ×${fmtV(Math.pow(1.2, l))}` },
-  { id: "lathe", name: "Parts Lathe", x: 1, y: 2, parent: "morepegs", max: Infinity, base: 6, grow: 1.8, text: l => `Parts per rebuild ×${fmtV(Math.pow(1.15, l))}` },
-  { id: "chladder", name: "Challenge Ladder", x: 0, y: -2, parent: "jack10", max: Infinity, base: 3, grow: 1.7, text: l => `Challenges go up to level ${5 + 5 * l}` },
+  { id: "overclock", endless: true, name: "Overclock", x: 3, y: 0, parent: "motor", max: Infinity, base: 4, grow: 1.5, text: l => `All payouts ×${fmtV(Math.pow(1.25, l))}` },
+  { id: "gemforge", endless: true, name: "Gem Forge", x: -2, y: 1, parent: "gempress", max: Infinity, base: 5, grow: 1.6, text: l => `Gems per ascension ×${fmtV(Math.pow(1.2, l))}` },
+  { id: "tokmint", endless: true, name: "Token Mint", x: -2, y: 2, parent: "tokvault", max: Infinity, base: 4, grow: 1.55, text: l => `Tokens per rebirth ×${fmtV(Math.pow(1.2, l))}` },
+  { id: "lathe", name: "Parts Lathe", x: 1, y: 2, parent: "morepegs", max: 5, base: 6, grow: 1.8, text: l => `Parts per rebuild ×${fmtV(Math.pow(1.15, l))}` },
+  { id: "chladder", endless: true, name: "Challenge Ladder", x: 0, y: -2, parent: "jack10", max: Infinity, base: 3, grow: 1.7, text: l => `Challenges go up to level ${5 + 5 * l}` },
   { id: "tiltbar", name: "Tilt Bar", x: 2, y: 1, parent: "motor", max: 3, base: 3, grow: 2.5, text: l => l ? `A TILT button by the tray shoves the whole pile forward (every ${tiltCd()}s)` : "No way to give the machine a shove" },
   { id: "edgemag", name: "Edge Magnet", x: 3, y: 1, parent: "tiltbar", max: 3, base: 4, grow: 2.5, text: l => l ? `Coins near the front edge are tugged over it (strength ${l})` : "Coins sit at the edge until pushed" },
   { id: "tokbuyer", name: "Token Buyer", x: -4, y: 0, parent: "autoasc", max: 1, base: 4, grow: 1, text: l => l ? `Buys the cheapest Rebirth tree upgrade you can afford (${tokBuyOn ? "on" : "off"})` : "You spend tokens by hand" },
@@ -2869,8 +2895,13 @@ const WUPGRADES = [
   { id: "builtin", name: "Built-in Dropper", x: -2, y: -1, parent: "gempress", max: 1, base: 2, grow: 1, text: l => l ? `The Auto Dropper is part of the machine: owned in every run, kept through rebuilds (${autoOn ? "on" : "off"})` : "Automation and Auto From Start reset when you rebuild" },
   { id: "autoasc", name: "Auto Ascend", x: -3, y: 0, parent: "gempress", max: 1, base: 6, grow: 1, text: l => l ? (autoAscAt ? `Ascends for you at ${fmt(autoAscAt)} gems` : "Ascends for you when your gem gain slows down") : "You ascend by hand" },
 ];
+// The Endless tab: the upgrades with no top level. It opens once every other Workshop upgrade is maxed (the end of the
+// machine); levels bought before this change keep working, they just show up there.
+const ENDLESS = WUPGRADES.filter(u => u.endless);
+const workDone = () => WUPGRADES.every(u => u.endless || wl(u.id) >= u.max);
+const endlessOpen = () => workDone();
 const TREES = {
-  work: { list: WUPGRADES, lv: wl, set: (id, v) => { wups[id] = v; }, cost: u => Math.ceil(u.base * Math.pow(u.grow, wl(u.id))), has: () => parts, pay: c => { parts -= c; }, unit: "parts" },
+  work: { list: WUPGRADES.filter(u => !u.endless), lv: wl, set: (id, v) => { wups[id] = v; }, cost: u => Math.ceil(u.base * Math.pow(u.grow, wl(u.id))), has: () => parts, pay: c => { parts -= c; }, unit: "parts" },
   // each level also costs LATE× more than the step before it, so the top levels of a node take several runs to reach
   main: { list: UPGRADES, lv: lvl, set: (id, v) => { ups[id] = v; }, cost: u => { const l = lvl(u.id); return Math.ceil((u.id === "value" ? Math.pow(0.85, rl("bargain")) : 1) * u.base * Math.pow(u.grow, l) * Math.pow(LATE, l * (l - 1) / 2) * Math.pow(SPREAD, Math.max(0, machineLevels() - 20)) * cheaper()); }, has: () => bank, pay: c => { bank -= c; }, unit: "coins" },
   asc: { list: AUPGRADES, lv: al, set: (id, v) => { aups[id] = v; }, cost: u => Math.ceil(u.base * Math.pow(u.grow, al(u.id))), has: () => gems, pay: c => { gems -= c; }, unit: "gems" },
@@ -2929,6 +2960,7 @@ function buy(T, u) {
   if (nodeState(T, u) !== "open" || T.lv(u.id) >= u.max || T.has() < c) return;
   T.pay(c); T.set(u.id, T.lv(u.id) + 1); stats.buys = S("buys") + 1; tutEvent("buy");
   applyUpgrades(); sfx.bonus(); save(); refreshHud(); renderTree();
+  if (T === TREES.work) setTimeout(checkEnd, 400);
   if (u.peg && fillPegs().length) {
     drawSpecialPegs(); save();
     popAt(new THREE.Vector3(0, BOARD.pegTop + 0.6, BOARD_Z), PEG_TYPES[u.peg].name.toUpperCase() + "!", "big");
@@ -2950,9 +2982,9 @@ function renderTree() {
   const listTab = !TREES[treeId];
   $("treeInfo").hidden = listTab && treeId !== "mainlist";
   if (listTab) {
-    $("rebirthBar").hidden = true; $("treeCoins").textContent = `${fmt(bank)} coins`;
+    $("rebirthBar").hidden = true; $("treeCoins").textContent = treeId === "endless" ? `${fmt(parts)} parts` : `${fmt(bank)} coins`;
     const a = $("treeArea"); a.style.width = ""; a.style.height = ""; a.style.zoom = ""; updateZoomBar(); placeTree();
-    return treeId === "mainlist" ? renderList() : treeId === "arcade" ? renderArcade() : treeId === "ach" ? renderAch() : treeId === "ch" ? renderChallenges() : treeId === "goals" ? renderGoals() : treeId === "stats" ? renderStats() : treeId === "style" ? renderStyle() : treeId === "help" ? renderHelp() : renderSettings();
+    return treeId === "mainlist" ? renderList() : treeId === "endless" ? renderEndless() : treeId === "arcade" ? renderArcade() : treeId === "ach" ? renderAch() : treeId === "ch" ? renderChallenges() : treeId === "goals" ? renderGoals() : treeId === "stats" ? renderStats() : treeId === "style" ? renderStyle() : treeId === "help" ? renderHelp() : renderSettings();
   }
   const T = TREES[treeId], e = extents(T), area = $("treeArea");
   $("treeCoins").textContent = `${fmt(T.has())} ${T.unit}`;
@@ -3235,7 +3267,7 @@ const SECTIONS = {
   up: { name: "UPGRADES", tabs: [["main", "TREE"], ["mainlist", "LIST"]] },
   arcade: { name: "ARCADE", tabs: [["arcade", "ARCADE"]] },
   goals: { name: "GOALS", tabs: [["ach", "ACHIEVEMENTS"], ["goals", "MILESTONES"], ["ch", "CHALLENGES", () => rebirths > 0]] },
-  prestige: { name: "PRESTIGE", tabs: [["reb", "REBIRTH"], ["asc", "ASCEND", () => rebirths >= 5 || ascensions > 0], ["work", "WORKSHOP", () => ascensions >= 3 || rebuilds > 0 || parts > 0]] },
+  prestige: { name: "PRESTIGE", tabs: [["reb", "REBIRTH"], ["asc", "ASCEND", () => rebirths >= 5 || ascensions > 0], ["work", "WORKSHOP", () => ascensions >= 3 || rebuilds > 0 || parts > 0], ["endless", "ENDLESS", () => endlessOpen()]] },
   menu: { name: "MENU", tabs: [["set", "SETTINGS"], ["stats", "STATS"], ["style", "STYLE"], ["help", "HELP"]] },
 };
 const sectionOf = id => Object.keys(SECTIONS).find(k => SECTIONS[k].tabs.some(t => t[0] === id)) || "up";
@@ -3267,7 +3299,7 @@ function updateRail() {
   let badge = {};
   try {
     const can = k => { const T = TREES[k]; return T.list.some(u => nodeState(T, u) === "open" && T.lv(u.id) < u.max && T.has() >= T.cost(u)); };
-    badge = { up: can("main"), arcade: !$("wheelBtn").hidden && $("wheelBtn").classList.contains("ready"), prestige: tokenGain() >= 1 || gemGain() >= 1 || partGain() >= 1 || can("reb") || can("asc") || can("work") };
+    badge = { up: can("main"), arcade: !$("wheelBtn").hidden && $("wheelBtn").classList.contains("ready"), prestige: tokenGain() >= 1 || gemGain() >= 1 || partGain() >= 1 || can("reb") || can("asc") || can("work") || (endlessOpen() && ENDLESS.some(u => parts >= TREES.work.cost(u))) };
   } catch {}
   const open = !$("tree").hidden, cur = sectionOf(treeId);
   for (const b of $("rail").querySelectorAll(".rb")) {
@@ -3310,6 +3342,38 @@ $("placeDone").addEventListener("click", stopPlacing);
 addEventListener("keydown", e => { if (e.code === "Escape") { if (!$("tree").hidden) setPanel(false); $("flip").hidden = true; if (!$("towerPanel").hidden) $("towerClose").click(); if (!$("scratchPanel").hidden) $("scratchClose").click(); stopPlacing(); } });
 
 // The upgrade tree as a list: what you can buy now, cheapest first
+// Endless tab: the machine's Mark and the no-cap upgrades, bought with parts
+function renderEndless() {
+  const T = TREES.work, area = $("treeArea"); area.textContent = "";
+  const wrap = document.createElement("div"); wrap.className = "ulist";
+  const head = document.createElement("div"); head.className = "tile";
+  head.innerHTML = "<h3></h3><p></p>";
+  head.querySelector("h3").textContent = `Machine Mark ${rebuilds + 1} · +${10 * rebuilds}% payouts`;
+  head.querySelector("p").textContent = `You've finished the machine. From here everything grows forever: every rebuild (Workshop tab) adds +10% payouts, and these have no top level. You have ${fmt(parts)} parts.`;
+  wrap.appendChild(head);
+  for (const u of ENDLESS) {
+    const l = T.lv(u.id), c = T.cost(u);
+    const row = document.createElement("div"); row.className = "urow";
+    row.innerHTML = '<div class="t"><b></b><span></span></div><button class="bb" type="button"></button>';
+    row.querySelector("b").textContent = `${u.name} · Lv ${l}`;
+    row.querySelector("span").textContent = `${u.text(l)} → ${u.text(l + 1)}`;
+    const bb = row.querySelector(".bb"); bb.textContent = `${fmt(c)} parts`; bb.disabled = parts < c;
+    bb.addEventListener("click", () => { buy(T, u); renderTree(); });
+    wrap.appendChild(row);
+  }
+  area.appendChild(wrap);
+}
+// The end of the machine: shown once, the moment the last Workshop upgrade is maxed (or on loading a save that already is)
+var endSeen = !!(saved && saved.endSeen); // var: save() can run before this line during start-up
+function checkEnd() {
+  if (endSeen || !workDone() || titleOpen) return;
+  endSeen = true; save();
+  const t = S("playTime"), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60;
+  $("endStats").textContent = `${h ? h + "h " : ""}${m}m played · ${fmt(rebirths)} rebirths · ${fmt(ascensions)} ascensions · ${fmt(rebuilds)} rebuilds · Machine Mark ${rebuilds + 1}`;
+  $("endCard").hidden = false; sfx.rebuilt(); setTimeout(() => sfx.fanfare(), 700);
+}
+$("endOpen").addEventListener("click", () => { $("endCard").hidden = true; if ($("tree").hidden) openSection("prestige"); openTab("endless"); });
+$("endKeep").addEventListener("click", () => { $("endCard").hidden = true; });
 function renderList() {
   const T = TREES.main, area = $("treeArea"); area.textContent = "";
   const wrap = document.createElement("div"); wrap.className = "ulist";
@@ -3580,10 +3644,10 @@ function renderHelp() {
       "\"When gains slow down\" (Auto Rebirth) keeps a run going while the tokens on offer grow by more than 1% a second, then rebirths. For Auto Ascend it's checked after each rebirth: it ascends once the gems on offer grew by less than 0.2% a second over the last minute (and the ascension has run at least 3 minutes). The buyers never buy automation upgrades, so nothing switches on that you didn't choose. Rebuilding always stays your call.",
     ]],
     ["The endless game", [
-      "Coin Cascade never runs out. Once you reach the Workshop, two things keep growing forever:",
+      "Coin Cascade never runs out. Max every Workshop upgrade and you've finished the machine: the ENDLESS tab opens (Prestige → Endless).",
       "Machine Mark: every rebuild raises your machine's Mark by one and adds +10% to all payouts, with no limit.",
-      "Challenge Ladder (Workshop): every level raises the challenge level cap by 5, with no limit, so challenges keep getting harder as you get stronger.",
-      "The Forge: four Workshop upgrades have no top level. Overclock (payouts ×1.25 a level), Gem Forge (gems ×1.2), Token Mint (tokens ×1.2) and Parts Lathe (parts ×1.15). Each level costs more parts, but every level makes the next rebuild come faster.",
+      "Endless upgrades, bought with parts and with no top level: Overclock (payouts ×1.25 a level), Gem Forge (gems ×1.2), Token Mint (tokens ×1.2) and Challenge Ladder (+5 to the challenge level cap).",
+      "Parts Lathe (Workshop, up to level 5) gives more parts per rebuild, so it speeds up the road to the end.",
     ]],
     ["Milestones", [
       "Milestones (Goals → Milestones) are big targets, such as lifetime coins earned or rebirths.",
@@ -3825,7 +3889,7 @@ function startUps() {
 function freshRun(extra) {
   return Object.assign({ bank: startCoins(), earned, dropped, up: startUps(), autoOn, tokens, rebirths, runEarned: 0, rup: rups, inPlay: 0,
     stats, msDone, chDone, ach: achDone, achV: 2, msV: 2, layout, chActive, pegs: al("keeppegs") ? pegMap : {}, gems, ascensions, tokensAsc, gemsTotal, aup: aups, autoRebOn, autoRebAt,
-    goldRandom: true, pegsRandom: true, runMax: 0, heir, autoBuyOn, wup: wups, parts, partsTotal, rebuilds, gemsRb, autoAscOn, autoAscAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, ascHist, wheelCharge: rl("chargedwheel") ? wheelNeed() * 0.5 : 0, t: Date.now(), coins: null }, extra);
+    goldRandom: true, pegsRandom: true, runMax: 0, heir, autoBuyOn, wup: wups, parts, partsTotal, rebuilds, gemsRb, autoAscOn, autoAscAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, ascHist, endSeen, wheelCharge: rl("chargedwheel") ? wheelNeed() * 0.5 : 0, t: Date.now(), coins: null }, extra);
 }
 let toastTimer = 0;
 function showToast(title, text) {
@@ -4087,7 +4151,7 @@ function save() {
   const r3 = v => Math.round(v * 1000) / 1000;
   store.set(SAVE_KEY, {
     bank, earned, dropped, up: ups, autoOn, tokens, rebirths, runEarned, rup: rups, inPlay, stats, msDone, chDone, chActive, pegs: pegMap, goldRandom: true, pegsRandom: true, runMax, ach: achDone, achV: 2, msV: 2, layout, heir, autoBuyOn, wup: wups, parts, partsTotal, rebuilds, gemsRb, autoAscOn, autoAscAt, tray: coinTray.filter(c => !c.out).map(c => c.v).concat(flyers.map(f => f.v)),
-    gems, ascensions, tokensAsc, gemsTotal, aup: aups, autoRebOn, autoRebAt, runTime, incomeRate, wheelCharge, shuffleAt, scratchAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, ascHist, pockets, t: lastSaveT, sid: SID, pusherT, inflight: board.coins.length,
+    gems, ascensions, tokensAsc, gemsTotal, aup: aups, autoRebOn, autoRebAt, runTime, incomeRate, wheelCharge, shuffleAt, scratchAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, ascHist, endSeen, pockets, t: lastSaveT, sid: SID, pusherT, inflight: board.coins.length,
     coins: coins.map(c => { const t = c.body.translation(), q = c.body.rotation(); return [c.prize ? "p:" + c.prize : c.mystery ? "m" : c.value, c.value, r3(t.x), r3(t.y), r3(t.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)]; }),
   });
 }
@@ -4975,6 +5039,7 @@ function startGame() {
   countGameStart();
   try { const n = sessionStorage.getItem("cc_rebuilt"); if (n) { sessionStorage.removeItem("cc_rebuilt"); setTimeout(() => { sfx.rebuilt(); showToast("MACHINE REBUILT", `+${n} part${n === "1" ? "" : "s"}: spend them in the Workshop`); }, 700); } } catch {}
   try { sessionStorage.setItem("cc_inGame", "1"); } catch {}
+  setTimeout(checkEnd, 2500);
   sfx.unlock(); sfx.bonus();
   clock.getDelta(); // don't count the time spent on the title
   if (welcomeReady) { welcomeReady = false; $("welcome").hidden = false; }
