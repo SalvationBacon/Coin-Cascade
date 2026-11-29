@@ -1139,7 +1139,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.38.2";
+const VERSION = "1.39.0";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -1223,7 +1223,7 @@ const ACH = [
   { id: "a_tok25", name: "Token Collector", how: "Earn 100 tokens in total", ok: () => S("tokensTotal") >= 100 },
   { id: "a_hold1k", name: "Overflowing", how: "Hold 10,000 coins at once", ok: () => stats.maxBank >= 1e4 },
   { id: "a_777", name: "Lucky Sevens", how: "Hit 7-7-7 on the slot reels 3 times", ok: () => S("reel777") >= 3 },
-  { id: "a_auto", name: "Hands Free", how: "Own the Auto Dropper", ok: () => lvl("auto") > 0 || rl("autostart") > 0 },
+  { id: "a_auto", name: "Hands Free", how: "Own the Auto Dropper", ok: () => autoOwned() },
   { id: "a_speed", name: "Speed Run", how: "Rebirth less than 5 minutes into a run", ok: () => S("fastReb5") >= 1 },
   // row 5: high roller
   { id: "a_asc", name: "Twice Ascended", how: "Ascend 2 times", ok: () => ascensions >= 2 },
@@ -2702,7 +2702,7 @@ const coinSpeed = (l = lvl("coinspeed")) => (1 + 0.15 * l) * (chOn("heavy") ? 0.
 const eventsLvl = () => lvl("events") + rl("eventstart");
 const eventGap = (l = eventsLvl()) => 150 / (1 + 0.3 * Math.max(0, l - 1)) / (1 + 0.15 * al("evmaster"));
 const eventLen = (l = lvl("eventlen")) => 1 + 0.2 * l;
-const autoOwned = () => lvl("auto") > 0 || rl("autostart") > 0;
+const autoOwned = () => lvl("auto") > 0 || rl("autostart") > 0 || wl("builtin") > 0; // Built-in Dropper (Workshop) keeps it through rebuilds
 // rebirth tree effects
 const markMult = () => 1 + 0.1 * rebuilds; // Machine Mark: every rebuild adds +10% payouts, forever
 const payoutMult = (l = rl("golden")) => achPayMult() * markMult() * Math.pow(1.25, wl("overclock")) * (1 + 0.5 * wl("plating")) * (1 + 0.25 * l) * (1 + Math.min(tokensAsc * 0.01, 0.1 * rl("tokenint"))) * (1 + 0.5 * al("shine")) * (msHas("asc1") ? 1.15 : 1) * (1 + msPayout()) * (1 + 0.15 * chRw("leaky")) * (chOn("leaky") ? 0.5 * Math.pow(0.9, chSev("leaky")) : 1);
@@ -2728,7 +2728,7 @@ const UPGRADES = [
   { id: "free", name: "Free Drops", x: -2, y: 0, parent: "cooldown", max: 10, base: 12, grow: 1.6, text: l => `${pct(freeDrop(l))} of drops cost nothing` },
   { id: "double", name: "Double Drop", x: -3, y: 0, parent: "free", max: 10, base: 60, grow: 1.7, text: l => `${pct(doubleDrop(l))} chance of a free extra coin` },
   { id: "cap", name: "Bigger Refill", x: -1, y: 1, parent: "regen", max: 10, base: 8, grow: 1.55, text: l => `Regen refills up to ${regenCap(l)}` + (l > 0 && l === lvl("cap") && regenLimit() < regenCap(l) ? ` (${regenLimit()} for now: your best vault this run)` : "") },
-  { id: "auto", name: "Auto Dropper", x: -2, y: 1, parent: "cap", max: 1, base: 3000, grow: 1, req: () => rl("autounlock") > 0 || lvl("auto") > 0, reqText: "Rebirth tree: Automation", text: l => l ? "Drops coins for you" : "You drop every coin by hand" },
+  { id: "auto", name: "Auto Dropper", x: -2, y: 1, parent: "cap", max: 1, base: 3000, grow: 1, req: () => rl("autounlock") > 0 || lvl("auto") > 0 || wl("builtin") > 0, reqText: "Rebirth tree: Automation", text: l => l ? "Drops coins for you" : "You drop every coin by hand" },
   { id: "coinspeed", name: "Coin Speed", x: 1, y: 0, parent: "regen", max: 8, base: 4, grow: 1.6, text: l => `Coins fall ${pct(coinSpeed(l))} speed` },
   { id: "pusher", name: "Pusher Speed", x: 2, y: 0, parent: "coinspeed", max: 8, base: 10, grow: 1.65, text: l => `One push every ${pushPeriod(l).toFixed(2)}s` },
   { id: "rails", name: "Side Rails", x: 3, y: 0, parent: "pusher", max: 1, base: 150, grow: 1, text: l => l ? "No coins lost off the sides" : "Coins can fall off the sides" },
@@ -2850,6 +2850,7 @@ const WUPGRADES = [
   { id: "tokbuyer", name: "Token Buyer", x: -4, y: 0, parent: "autoasc", max: 1, base: 4, grow: 1, text: l => l ? `Buys the cheapest Rebirth tree upgrade you can afford (${tokBuyOn ? "on" : "off"})` : "You spend tokens by hand" },
   { id: "bulkbuy", name: "Bulk Orders", x: -4, y: 2, parent: "gembuyer", max: 2, base: 6, grow: 2, text: l => l >= 2 ? "Token Buyer and Gem Buyer buy everything you can afford, straight away" : `Token Buyer and Gem Buyer shop every ${[2, 1][l]}s (up to 3 at a time)` },
   { id: "gembuyer", name: "Gem Buyer", x: -4, y: 1, parent: "tokbuyer", max: 1, base: 8, grow: 1, text: l => l ? `Buys the cheapest Ascension tree upgrade you can afford (${gemBuyOn ? "on" : "off"})` : "You spend gems by hand" },
+  { id: "builtin", name: "Built-in Dropper", x: -2, y: -1, parent: "gempress", max: 1, base: 2, grow: 1, text: l => l ? `The Auto Dropper is part of the machine: owned in every run, kept through rebuilds (${autoOn ? "on" : "off"})` : "Automation and Auto From Start reset when you rebuild" },
   { id: "autoasc", name: "Auto Ascend", x: -3, y: 0, parent: "gempress", max: 1, base: 6, grow: 1, text: l => l ? (autoAscAt ? `Ascends for you at ${fmt(autoAscAt)} gems` : "Ascends for you at the best rate") : "You ascend by hand" },
 ];
 const TREES = {
@@ -3058,7 +3059,7 @@ function renderInfo() {
     }
     info.append(t, chips);
   }
-  if ((u.id === "auto" || u.id === "autostart") && autoOwned()) {
+  if ((u.id === "auto" || u.id === "autostart" || u.id === "builtin") && autoOwned()) {
     const t = document.createElement("button"); t.type = "button"; t.className = "tog";
     t.textContent = autoOn ? "Auto Dropper is ON (click to switch off)" : "Auto Dropper is OFF (click to switch on)";
     t.addEventListener("click", () => { autoOn = !autoOn; save(); renderInfo(); });
@@ -3558,7 +3559,7 @@ function renderHelp() {
     ["Automation", [
       "Rebirth tree: Automation unlocks the Auto Dropper; Auto From Start gives it to you every run.",
       "Ascension tree: Auto Rebirth rebirths for you (at a token amount you pick, or at the best rate), and Auto Buyer buys machine upgrades.",
-      "Workshop: Auto Ascend ascends for you (at a gem amount, or at the best rate); Token Buyer and Gem Buyer spend your tokens and gems on the Rebirth and Ascension trees.",
+      "Workshop: Auto Ascend ascends for you (at a gem amount, or at the best rate); Token Buyer and Gem Buyer spend your tokens and gems on the Rebirth and Ascension trees. Built-in Dropper keeps the Auto Dropper through rebuilds, so you never buy Automation again.",
       "Speed: Quick Buyer (Ascension tree, after Auto Buyer) makes Auto Buyer shop every 1s, then every 0.5s three at a time. Bulk Orders (Workshop, after Gem Buyer) makes Token Buyer and Gem Buyer shop every 1s, then buy everything at once.",
       "\"Best rate\" waits until a longer run (or ascension) would earn more slowly, then goes. The buyers never buy automation upgrades, so nothing switches on that you didn't choose. Rebuilding always stays your call.",
     ]],
