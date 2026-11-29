@@ -1139,7 +1139,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.39.0";
+const VERSION = "1.40.0";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -1158,7 +1158,7 @@ let tokens = (saved && saved.tokens) || 0, rebirths = (saved && saved.rebirths) 
 let gems = (saved && saved.gems) || 0, ascensions = (saved && saved.ascensions) || 0;
 let tokensAsc = (saved && saved.tokensAsc) || 0, gemsTotal = (saved && saved.gemsTotal) || 0;
 const aups = (saved && saved.aup) || {};
-let autoRebOn = saved ? saved.autoRebOn !== false : true, autoRebAt = saved && saved.autoRebAt != null ? saved.autoRebAt : 5; // 0 = at the best rate
+let autoRebOn = saved ? saved.autoRebOn !== false : true, autoRebAt = saved && saved.autoRebAt != null ? saved.autoRebAt : 5; // 0 = when gains slow down
 let wheelCharge = (saved && saved.wheelCharge) || 0, reelQueue = 0;
 let heir = (saved && saved.heir) || null;
 let autoBuyOn = saved ? saved.autoBuyOn !== false : true; // the machine upgrade Heirloom keeps through rebirths
@@ -2797,7 +2797,7 @@ const AUPGRADES = [
   { id: "shine", name: "Gem Shine", x: 0, y: 0, parent: null, max: 10, base: 1, grow: 1.8, text: l => `All payouts +${50 * l}%` },
   { id: "fountain", name: "Token Fountain", x: 1, y: 0, parent: "shine", max: 5, base: 2, grow: 2, text: l => `+${50 * l}% tokens per rebirth` },
   { id: "keeppegs", name: "Peg Keeper", x: 2, y: 0, parent: "fountain", max: 1, base: 4, grow: 1, text: l => l ? "Special pegs survive rebirths" : "Special pegs reset on rebirth" },
-  { id: "autoreb", name: "Auto Rebirth", x: 1, y: 1, parent: "fountain", max: 1, base: 3, grow: 1, text: l => l ? (autoRebAt ? `Rebirths for you at ${fmt(autoRebAt)} tokens` : "Rebirths for you at the best rate") : "You rebirth by hand" },
+  { id: "autoreb", name: "Auto Rebirth", x: 1, y: 1, parent: "fountain", max: 1, base: 3, grow: 1, text: l => l ? (autoRebAt ? `Rebirths for you at ${fmt(autoRebAt)} tokens` : "Rebirths for you when your token gain slows down") : "You rebirth by hand" },
   { id: "startups", name: "Running Start", x: -1, y: 0, parent: "shine", max: 5, base: 2, grow: 2, text: l => l ? `Runs start with Regen, Quick Drop and Coin Speed at level ${2 * l}` : "Runs start from scratch" },
   { id: "fever", name: "Jackpot Fever", x: 0, y: -1, parent: "shine", max: 5, base: 3, grow: 2.2, text: l => `Middle slot +${2 * l}` },
   { id: "gemluck", name: "Gem Luck", x: -1, y: -1, parent: "fever", max: 5, base: 2, grow: 2, text: l => `+${5 * l}% Lucky Bounce` },
@@ -3052,8 +3052,8 @@ function renderInfo() {
     t.addEventListener("click", () => { autoRebOn = !autoRebOn; save(); renderInfo(); });
     const chips = document.createElement("div"); chips.className = "chips";
     for (const n of [2, 5, 10, 25, 50, 100, 250, 1000, 10000, 0]) {
-      const c = document.createElement("button"); c.type = "button"; c.textContent = n ? `at ${fmt(n)} tokens` : "at the best rate"; c.className = n === autoRebAt ? "on" : "";
-      if (!n) c.title = "Rebirths once a longer run would earn tokens more slowly";
+      const c = document.createElement("button"); c.type = "button"; c.textContent = n ? `at ${fmt(n)} tokens` : "when gains slow down"; c.className = n === autoRebAt ? "on" : "";
+      if (!n) c.title = "Keeps the run going while the tokens on offer are still climbing fast, and rebirths once they level off";
       c.addEventListener("click", () => { autoRebAt = n; save(); renderInfo(); });
       chips.appendChild(c);
     }
@@ -3558,10 +3558,10 @@ function renderHelp() {
     ]],
     ["Automation", [
       "Rebirth tree: Automation unlocks the Auto Dropper; Auto From Start gives it to you every run.",
-      "Ascension tree: Auto Rebirth rebirths for you (at a token amount you pick, or at the best rate), and Auto Buyer buys machine upgrades.",
+      "Ascension tree: Auto Rebirth rebirths for you (at a token amount you pick, or when your token gain slows down), and Auto Buyer buys machine upgrades.",
       "Workshop: Auto Ascend ascends for you (at a gem amount, or at the best rate); Token Buyer and Gem Buyer spend your tokens and gems on the Rebirth and Ascension trees. Built-in Dropper keeps the Auto Dropper through rebuilds, so you never buy Automation again.",
       "Speed: Quick Buyer (Ascension tree, after Auto Buyer) makes Auto Buyer shop every 1s, then every 0.5s three at a time. Bulk Orders (Workshop, after Gem Buyer) makes Token Buyer and Gem Buyer shop every 1s, then buy everything at once.",
-      "\"Best rate\" waits until a longer run (or ascension) would earn more slowly, then goes. The buyers never buy automation upgrades, so nothing switches on that you didn't choose. Rebuilding always stays your call.",
+      "\"When gains slow down\" (Auto Rebirth) keeps a run going while the tokens on offer grow by more than 1% a second, then rebirths. \"Best rate\" (Auto Ascend) waits until a longer ascension would earn gems more slowly, then goes. The buyers never buy automation upgrades, so nothing switches on that you didn't choose. Rebuilding always stays your call.",
     ]],
     ["The endless game", [
       "Coin Cascade never runs out. Once you reach the Workshop, two things keep growing forever:",
@@ -3819,12 +3819,20 @@ function showToast(title, text) {
 }
 // "best rate": rebirth (or ascend) once waiting longer stops paying off, i.e. the reward per second has peaked
 const tokenRaw = () => runEarned < REBIRTH_AT ? 0 : 2 * Math.sqrt(runEarned / REBIRTH_AT) * tokenMult() + al("rebbonus");
+// Auto Rebirth "when gains slow down": keep going while the tokens on offer are still climbing fast, rebirth once they level off.
+// (The old rule, tokens per second of the run, always peaks in the first seconds because tokens grow with the square root of
+// coins, so it rebirthed almost straight away.) Growth is measured over the last 10 seconds; under 1% a second means levelled off.
+const REB_SLOW = 0.01, REB_WIN = 10, rebHist = [];
 function autoRebNow() {
   if (autoRebAt > 0) return tokenGain() >= autoRebAt;
-  if (tokenGain() < 2 || runTime < 20) { rebPk = 0; return false; }
-  const rate = tokenRaw() / runTime;
-  if (rate < rebPk * 0.95) return true;
-  rebPk = Math.max(rebPk, rate); return false;
+  const raw = tokenRaw(), now = runTime;
+  if (raw <= 0) { rebHist.length = 0; return false; }
+  const last = rebHist[rebHist.length - 1];
+  if (!last || now - last.t >= 0.5) rebHist.push({ t: now, v: raw });
+  while (rebHist.length > 2 && now - rebHist[1].t >= REB_WIN) rebHist.shift(); // keep one sample at least 10s old
+  const old = rebHist[0];
+  if (tokenGain() < 2 || now < 30 || !old || now - old.t < REB_WIN || now - old.t > REB_WIN * 3) return false;
+  return Math.log(raw / old.v) / (now - old.t) < REB_SLOW;
 }
 function autoAscNow() {
   if (autoAscAt > 0) return gemGain() >= autoAscAt;
