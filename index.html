@@ -1139,7 +1139,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.38.1";
+const VERSION = "1.38.2";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -2595,6 +2595,7 @@ addEventListener("pageshow", () => quietWhenHidden(document.hidden));
 // ---------- Popups ----------
 const tmpV = new THREE.Vector3();
 function popAt(pos, text, cls = "") {
+  if (settings.calm) return; // calm mode: no floating numbers or words over the machine (late game they pile up into a blur)
   tmpV.copy(pos).project(camera);
   const el = document.createElement("div");
   el.className = "pop " + cls + (settings.calm ? " calm" : ""); el.textContent = text;
@@ -2612,6 +2613,7 @@ function fxSize() { const d = Math.min(devicePixelRatio || 1, 2); fxCan.width = 
 fxSize(); addEventListener("resize", fxSize);
 const calmFx = () => settings.calm || matchMedia("(prefers-reduced-motion: reduce)").matches;
 function sparkAt(x, y, n, colors, speed = 160, size = 3, up = 0) {
+  if (settings.calm) return; // calm mode: no sparks; reduced motion alone just gets fewer
   if (calmFx()) n = Math.ceil(n / 3);
   n = Math.min(n, 500 - sparks.length);
   for (let i = 0; i < n; i++) {
@@ -3636,7 +3638,7 @@ function renderSettings() {
     gr.appendChild(gb);
   }
   gf.appendChild(gr); w.appendChild(gf);
-  const mo = card("", "Motion", [["Calm mode stops the flashing chase lights and makes popups fade in place instead of floating.", ""]]);
+  const mo = card("", "Motion", [["Calm mode stops the flashing chase lights and hides the floating popups, sparks and screen shake. Totals still show in the counters and the coin tray.", ""]]);
   const mb = document.createElement("button"); mb.type = "button"; mb.textContent = settings.calm ? "CALM MODE: ON" : "CALM MODE: OFF";
   mb.addEventListener("click", () => { settings.calm = !settings.calm; saveSettings(); renderTree(); });
   mo.appendChild(mb); w.appendChild(mo);
@@ -4176,6 +4178,7 @@ function bankTray(auto) {
   bankFx(amt + bonus, live.length, auto === true);
 }
 function bankFx(v, n, quiet) {
+  if (settings.calm) return; // the tray already says "Banked +N"
   const vault = $("vault"), r = vault.getBoundingClientRect(), br = $("bankBtn").getBoundingClientRect();
   vault.classList.remove("flash"); void vault.offsetWidth; vault.classList.add("flash");
   sparkAt(br.left + br.width / 2, br.top + br.height / 2, Math.min(60, 16 + n), GOLDS, 320, 4, 160);
