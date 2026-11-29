@@ -642,6 +642,13 @@ html.land .vault b { font-size: clamp(14px, 1.2vw, 22px); } html.land .vault spa
 html.land .bankBtn { font-size: clamp(11px, 1vw, 18px); padding: clamp(8px, 0.8vw, 14px) clamp(10px, 1vw, 18px); }
 html.land body.panelOpen .top { display: none; } /* the shop shows your coins; the machine keeps the room */
 html.land .tree { width: min(380px, 40vw); box-sizing: border-box; }
+/* short landscape windows (the portal iframe sizes): no tagline (it wrapped into the logo), and a small tip card docked in the side column */
+@media (max-height: 620px) {
+  html.land .marquee small { display: none; }
+  html.land .tutCard { max-width: var(--sideW, 180px); padding: 7px 8px; gap: 4px; }
+  html.land .tutCard b { font-size: 9px; } html.land .tutCard h2 { font-size: 10px; } html.land .tutCard p { font-size: 15px; }
+  html.land .tutCard button { font-size: 9px; padding: 5px 7px; }
+}
 html.land .eventBanner, html.land .placeBanner, html.land .toast { left: calc(var(--sideL, 0px) + (100vw - var(--panelW, 84px) - var(--sideL, 0px)) / 2); }
 </style>
 </head>
@@ -1132,7 +1139,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.38.0";
+const VERSION = "1.38.1";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -5217,6 +5224,11 @@ function placeTut() {
   } else if (side === "right") { ax = r.left - 30; ay = cy; kx = ax - 24 - cw; ky = cy - ch / 2; }
   else { ax = cx; ay = r.top - 30; kx = cx - cw / 2; ky = ay - 24 - ch; }
   if (st.cardAt) { const v = document.querySelector(st.cardAt)?.getBoundingClientRect(); if (v && v.height) { kx = v.left + v.width / 2 - cw / 2; ky = v.top + v.height / 2 - ch / 2; } }
+  // short landscape: the card docks in the side column under the counters (or top left while the shop hides them), clear of the slots, tray and BANK
+  if (document.documentElement.classList.contains("land") && H <= 620) {
+    const t = document.querySelector(".top").getBoundingClientRect();
+    if (t.width) { kx = t.left; ky = t.bottom + 10; } else { kx = 10; ky = 10; }
+  }
   arrow.className = "tutArrow " + (side === "down" ? "up" : side === "right" ? "right" : "");
   Object.assign(arrow.style, { left: ax + "px", top: ay + "px" });
   Object.assign(card.style, { left: Math.max(10, Math.min(W - cw - 10, kx)) + "px", top: Math.max(10, Math.min(H - ch - 10, ky)) + "px" });
