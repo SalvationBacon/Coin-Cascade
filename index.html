@@ -423,7 +423,21 @@ body.compact > *:not(#compact) { display: none !important; }
   .rbMenu { margin-top: 0; }
   .tree { inset: auto 0 var(--dockH, 64px) 0; width: auto; height: min(60vh, 560px); border-left: 0; border-top: 3px solid var(--ink); padding: 6px 8px 8px; }
   .grab { display: block; width: 100%; height: 10px; margin: -4px 0 -2px; background: linear-gradient(var(--panel-edge), var(--panel-edge)) center / 48px 5px no-repeat; }
-  .treeHead { padding: 6px 8px; }
+  .treeHead { padding: 6px 8px; flex-wrap: nowrap; gap: 6px; }
+  .treeHead .tabs { flex-wrap: nowrap; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .treeHead .tab { flex: none; font-size: 8px; padding: 6px 6px; }
+  .treeHead .treeCoins { display: none; } /* the counters above already show coins, tokens, gems and parts */
+  .treeHead .treeClose { margin-left: auto; }
+  .treeHead { position: relative; padding-top: 10px; } .treeHead .grab { position: absolute; left: 0; right: 0; top: 1px; margin: 0; width: auto; } /* the drag handle sits above the row instead of taking its width */
+  .treeHead .treeClose { flex: none; font-size: 8px; padding: 6px 7px; }
+  .tree { height: min(64vh, 600px); }
+  .rebirthBar { flex-wrap: nowrap; gap: 10px; padding: 7px 10px; }
+  .rebirthBar p { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .rebirthBar p.open { display: block; -webkit-line-clamp: unset; }
+  .rebirthBar .rebBtn { flex: none; }
+  .treeWrap { min-height: 190px; }
+  .treeInfo { max-height: 30vh; overflow-y: auto; padding: 8px 10px; }
+  .treeInfo p { font-size: 15px; }
   .top { right: max(16px, env(safe-area-inset-right, 0px)); }
   .hint { left: 122px; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(var(--dockH, 64px) + 10px); }
   .vault { bottom: calc(var(--dockH, 64px) + 10px); }
@@ -767,7 +781,7 @@ html.land .eventBanner, html.land .placeBanner, html.land .toast { left: calc(va
     <div class="tabs" id="subtabs" role="tablist"></div><span class="treeCoins" id="treeCoins"></span>
     <button class="treeClose" id="treeClose" type="button" title="Hide the shop (Esc)">HIDE</button>
   </div>
-  <div class="rebirthBar box" id="rebirthBar" hidden><p id="rebText"></p><button class="rebBtn" id="rebBtn" type="button">REBIRTH</button></div>
+  <div class="rebirthBar box" id="rebirthBar" hidden><p id="rebText" title="Tap for the full details"></p><button class="rebBtn" id="rebBtn" type="button">REBIRTH</button></div>
   <div class="treeWrap"><div class="treeScroll" id="treeScroll"><div class="treeArea" id="treeArea"></div></div>
     <div class="zoomBar" id="zoomBar" hidden><button type="button" id="zOut" title="Zoom out" aria-label="Zoom out">−</button><button type="button" id="zFit" title="Fit the whole tree">FIT</button><button type="button" id="zIn" title="Zoom in" aria-label="Zoom in">+</button></div></div>
   <div class="treeInfo box" id="treeInfo"></div>
@@ -1139,7 +1153,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.41.0";
+const VERSION = "1.41.1";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -5275,6 +5289,7 @@ function startTut() { if (titleOpen) return; $("tree").hidden || setPanel(false)
 // finishing the tips covers BANK; skipping them leaves the BANK tip to show on the first coin in the tray
 function endTut(done) { tutI = -1; cancelAnimationFrame(tutRaf); window.__tutOn = false; $("tut").hidden = true; settings.seenTut = true; if (done === true) settings.seenBank = true; saveSettings(); }
 $("tutSkip").addEventListener("click", () => endTut(false));
+$("rebText").addEventListener("click", () => $("rebText").classList.toggle("open")); // phones show 3 lines; tap for the rest
 
 // ---------- Portrait only on phones ----------
 // Installed apps and full-screen pages can lock the screen; elsewhere the "turn your phone upright" screen covers the game.
