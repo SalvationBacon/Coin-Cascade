@@ -1139,7 +1139,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.40.0";
+const VERSION = "1.41.0";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -1172,8 +1172,9 @@ let autoAscOn = saved ? saved.autoAscOn !== false : true, autoAscAt = saved && s
 // Token Buyer and Gem Buyer (Workshop) spend tokens and gems on the prestige trees for you
 let quickBankOn = saved ? saved.quickBankOn !== false : true;
 let tokBuyOn = saved ? saved.tokBuyOn !== false : true, gemBuyOn = saved ? saved.gemBuyOn !== false : true, prestBuyT = 0;
-// "best rate" for Auto Ascend: when the last ascension began (play time), and the best gems-per-second seen since
+// Auto Ascend: when the last ascension began (play time); ascPk is left over from the old best-rate rule
 let ascT = saved && saved.ascT != null ? saved.ascT : (saved && saved.stats && saved.stats.playTime) || 0, ascPk = (saved && saved.ascPk) || 0, rebPk = 0;
+let ascHist = saved && Array.isArray(saved.ascHist) ? saved.ascHist : []; // [play time, gems on offer] at the start of each run this ascension
 let runEarned = saved ? (saved.runEarned != null ? saved.runEarned : saved.earned) : 0;
 const rups = (saved && saved.rup) || {};
 if (rups.autostart && !rups.autounlock) rups.autounlock = 1; // older saves: Auto From Start already implies Automation
@@ -2792,7 +2793,8 @@ const ASC_AT = 30; // tokens earned since the last ascension
 const ASC_TREE = 15;
 const rebLevels = () => RUPGRADES.reduce((a, u) => a + rl(u.id), 0);
 const ascGateOk = () => ascensions > 0 || rebLevels() >= ASC_TREE;
-const gemGain = () => tokensAsc < ASC_AT || !ascGateOk() ? 0 : Math.floor(3 * Math.sqrt(tokensAsc / ASC_AT) * (msHas("asc3") ? 1.15 : 1) * (msHas("gems50") ? 1.15 : 1) * (1 + 0.5 * wl("gempress")) * Math.pow(1.2, wl("gemforge")) * (achRow(7) ? 1.15 : 1));
+const gemRaw = () => tokensAsc < ASC_AT || !ascGateOk() ? 0 : (3 * Math.sqrt(tokensAsc / ASC_AT) * (msHas("asc3") ? 1.15 : 1) * (msHas("gems50") ? 1.15 : 1) * (1 + 0.5 * wl("gempress")) * Math.pow(1.2, wl("gemforge")) * (achRow(7) ? 1.15 : 1));
+const gemGain = () => Math.floor(gemRaw());
 const AUPGRADES = [
   { id: "shine", name: "Gem Shine", x: 0, y: 0, parent: null, max: 10, base: 1, grow: 1.8, text: l => `All payouts +${50 * l}%` },
   { id: "fountain", name: "Token Fountain", x: 1, y: 0, parent: "shine", max: 5, base: 2, grow: 2, text: l => `+${50 * l}% tokens per rebirth` },
@@ -2851,7 +2853,7 @@ const WUPGRADES = [
   { id: "bulkbuy", name: "Bulk Orders", x: -4, y: 2, parent: "gembuyer", max: 2, base: 6, grow: 2, text: l => l >= 2 ? "Token Buyer and Gem Buyer buy everything you can afford, straight away" : `Token Buyer and Gem Buyer shop every ${[2, 1][l]}s (up to 3 at a time)` },
   { id: "gembuyer", name: "Gem Buyer", x: -4, y: 1, parent: "tokbuyer", max: 1, base: 8, grow: 1, text: l => l ? `Buys the cheapest Ascension tree upgrade you can afford (${gemBuyOn ? "on" : "off"})` : "You spend gems by hand" },
   { id: "builtin", name: "Built-in Dropper", x: -2, y: -1, parent: "gempress", max: 1, base: 2, grow: 1, text: l => l ? `The Auto Dropper is part of the machine: owned in every run, kept through rebuilds (${autoOn ? "on" : "off"})` : "Automation and Auto From Start reset when you rebuild" },
-  { id: "autoasc", name: "Auto Ascend", x: -3, y: 0, parent: "gempress", max: 1, base: 6, grow: 1, text: l => l ? (autoAscAt ? `Ascends for you at ${fmt(autoAscAt)} gems` : "Ascends for you at the best rate") : "You ascend by hand" },
+  { id: "autoasc", name: "Auto Ascend", x: -3, y: 0, parent: "gempress", max: 1, base: 6, grow: 1, text: l => l ? (autoAscAt ? `Ascends for you at ${fmt(autoAscAt)} gems` : "Ascends for you when your gem gain slows down") : "You ascend by hand" },
 ];
 const TREES = {
   work: { list: WUPGRADES, lv: wl, set: (id, v) => { wups[id] = v; }, cost: u => Math.ceil(u.base * Math.pow(u.grow, wl(u.id))), has: () => parts, pay: c => { parts -= c; }, unit: "parts" },
@@ -2995,8 +2997,8 @@ function renderInfo() {
     t.addEventListener("click", () => { autoAscOn = !autoAscOn; save(); renderInfo(); });
     const chips = document.createElement("div"); chips.className = "chips";
     for (const n of [2, 5, 10, 25, 50, 100, 250, 1000, 0]) {
-      const c = document.createElement("button"); c.type = "button"; c.textContent = n ? `at ${fmt(n)} gems` : "at the best rate"; c.className = n === autoAscAt ? "on" : "";
-      if (!n) c.title = "Ascends once waiting longer would earn gems more slowly";
+      const c = document.createElement("button"); c.type = "button"; c.textContent = n ? `at ${fmt(n)} gems` : "when gains slow down"; c.className = n === autoAscAt ? "on" : "";
+      if (!n) c.title = "Keeps the ascension going while the gems on offer are still climbing fast, and ascends once they level off";
       c.addEventListener("click", () => { autoAscAt = n; save(); renderInfo(); });
       chips.appendChild(c);
     }
@@ -3559,9 +3561,9 @@ function renderHelp() {
     ["Automation", [
       "Rebirth tree: Automation unlocks the Auto Dropper; Auto From Start gives it to you every run.",
       "Ascension tree: Auto Rebirth rebirths for you (at a token amount you pick, or when your token gain slows down), and Auto Buyer buys machine upgrades.",
-      "Workshop: Auto Ascend ascends for you (at a gem amount, or at the best rate); Token Buyer and Gem Buyer spend your tokens and gems on the Rebirth and Ascension trees. Built-in Dropper keeps the Auto Dropper through rebuilds, so you never buy Automation again.",
+      "Workshop: Auto Ascend ascends for you (at a gem amount, or when your gem gain slows down); Token Buyer and Gem Buyer spend your tokens and gems on the Rebirth and Ascension trees. Built-in Dropper keeps the Auto Dropper through rebuilds, so you never buy Automation again.",
       "Speed: Quick Buyer (Ascension tree, after Auto Buyer) makes Auto Buyer shop every 1s, then every 0.5s three at a time. Bulk Orders (Workshop, after Gem Buyer) makes Token Buyer and Gem Buyer shop every 1s, then buy everything at once.",
-      "\"When gains slow down\" (Auto Rebirth) keeps a run going while the tokens on offer grow by more than 1% a second, then rebirths. \"Best rate\" (Auto Ascend) waits until a longer ascension would earn gems more slowly, then goes. The buyers never buy automation upgrades, so nothing switches on that you didn't choose. Rebuilding always stays your call.",
+      "\"When gains slow down\" (Auto Rebirth) keeps a run going while the tokens on offer grow by more than 1% a second, then rebirths. For Auto Ascend it's checked after each rebirth: it ascends once the gems on offer grew by less than 0.2% a second over the last minute (and the ascension has run at least 3 minutes). The buyers never buy automation upgrades, so nothing switches on that you didn't choose. Rebuilding always stays your call.",
     ]],
     ["The endless game", [
       "Coin Cascade never runs out. Once you reach the Workshop, two things keep growing forever:",
@@ -3777,7 +3779,7 @@ function doRebirth() {
 function doRebuild() {
   const n = partGain(); if (n < 1) return;
   cgHappy();
-  parts += n; partsTotal += n; rebuilds++; gemsRb = 0; ascT = S("playTime"); ascPk = 0;
+  parts += n; partsTotal += n; rebuilds++; gemsRb = 0; ascT = S("playTime"); ascPk = 0; ascHist = [];
   gems = 0; tokens = 0; tokensAsc = 0;
   for (const k in rups) delete rups[k];
   for (const k in aups) delete aups[k];
@@ -3791,7 +3793,7 @@ function doAscend() {
   cgHappy();
   const earnedT = tokensAsc;
   gems += g; gemsTotal += g; gemsRb += g; ascensions++; tokensAsc = 0; tokens = Math.floor(earnedT * 0.1 * wl("tokvault")); // Token Vault: a head start from the tokens you earned
-  ascT = S("playTime"); ascPk = 0;
+  ascT = S("playTime"); ascPk = 0; ascHist = [];
   for (const k in rups) delete rups[k];
   store.set(SAVE_KEY, freshRun({ bank: 0, chActive: null }));
   saveBlocked = true; location.reload();
@@ -3809,7 +3811,7 @@ function startUps() {
 function freshRun(extra) {
   return Object.assign({ bank: startCoins(), earned, dropped, up: startUps(), autoOn, tokens, rebirths, runEarned: 0, rup: rups, inPlay: 0,
     stats, msDone, chDone, ach: achDone, achV: 2, msV: 2, layout, chActive, pegs: al("keeppegs") ? pegMap : {}, gems, ascensions, tokensAsc, gemsTotal, aup: aups, autoRebOn, autoRebAt,
-    goldRandom: true, pegsRandom: true, runMax: 0, heir, autoBuyOn, wup: wups, parts, partsTotal, rebuilds, gemsRb, autoAscOn, autoAscAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, wheelCharge: rl("chargedwheel") ? wheelNeed() * 0.5 : 0, t: Date.now(), coins: null }, extra);
+    goldRandom: true, pegsRandom: true, runMax: 0, heir, autoBuyOn, wup: wups, parts, partsTotal, rebuilds, gemsRb, autoAscOn, autoAscAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, ascHist, wheelCharge: rl("chargedwheel") ? wheelNeed() * 0.5 : 0, t: Date.now(), coins: null }, extra);
 }
 let toastTimer = 0;
 function showToast(title, text) {
@@ -3817,7 +3819,7 @@ function showToast(title, text) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3500);
   sfx.achieve();
 }
-// "best rate": rebirth (or ascend) once waiting longer stops paying off, i.e. the reward per second has peaked
+// unrounded tokens on offer (Auto Rebirth watches how fast this grows)
 const tokenRaw = () => runEarned < REBIRTH_AT ? 0 : 2 * Math.sqrt(runEarned / REBIRTH_AT) * tokenMult() + al("rebbonus");
 // Auto Rebirth "when gains slow down": keep going while the tokens on offer are still climbing fast, rebirth once they level off.
 // (The old rule, tokens per second of the run, always peaks in the first seconds because tokens grow with the square root of
@@ -3834,13 +3836,21 @@ function autoRebNow() {
   if (tokenGain() < 2 || now < 30 || !old || now - old.t < REB_WIN || now - old.t > REB_WIN * 3) return false;
   return Math.log(raw / old.v) / (now - old.t) < REB_SLOW;
 }
+// Auto Ascend "when gains slow down": the same idea as Auto Rebirth, on a longer clock. Gems on offer only change when a
+// rebirth adds tokens, so it's judged at the start of each run: the gems on offer are recorded (kept in the save, since a
+// rebirth reloads the page), and once they grew by less than 0.2% a second over the last minute or more, it ascends.
+const ASC_SLOW = 0.002, ASC_WIN = 60;
 function autoAscNow() {
   if (autoAscAt > 0) return gemGain() >= autoAscAt;
-  // judged at the start of each run, when the last run's tokens have just been counted
-  if (gemGain() < 1 || runTime > 5) return false;
-  const rate = gemGain() / Math.max(60, S("playTime") - ascT);
-  if (ascPk > 0 && rate < ascPk * 0.97) return true;
-  ascPk = Math.max(ascPk, rate); return false;
+  if (runTime > 5) return false;
+  const raw = gemRaw(), now = S("playTime");
+  if (raw <= 0) return false;
+  const last = ascHist[ascHist.length - 1];
+  if (!last || now - last[0] >= 5) { ascHist.push([now, raw]); while (ascHist.length > 40) ascHist.shift(); }
+  if (gemGain() < 1 || now - ascT < 180) return false;
+  let old = null; for (const h of ascHist) if (now - h[0] >= ASC_WIN) old = h; // the latest run start at least a minute ago
+  if (!old || old[1] <= 0) return false;
+  return Math.log(raw / old[1]) / (now - old[0]) < ASC_SLOW;
 }
 function checkGoals() {
   checkCosmetics(); checkAch();
@@ -4063,7 +4073,7 @@ function save() {
   const r3 = v => Math.round(v * 1000) / 1000;
   store.set(SAVE_KEY, {
     bank, earned, dropped, up: ups, autoOn, tokens, rebirths, runEarned, rup: rups, inPlay, stats, msDone, chDone, chActive, pegs: pegMap, goldRandom: true, pegsRandom: true, runMax, ach: achDone, achV: 2, msV: 2, layout, heir, autoBuyOn, wup: wups, parts, partsTotal, rebuilds, gemsRb, autoAscOn, autoAscAt, tray: coinTray.filter(c => !c.out).map(c => c.v).concat(flyers.map(f => f.v)),
-    gems, ascensions, tokensAsc, gemsTotal, aup: aups, autoRebOn, autoRebAt, runTime, incomeRate, wheelCharge, shuffleAt, scratchAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, pockets, t: lastSaveT, sid: SID, pusherT, inflight: board.coins.length,
+    gems, ascensions, tokensAsc, gemsTotal, aup: aups, autoRebOn, autoRebAt, runTime, incomeRate, wheelCharge, shuffleAt, scratchAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, ascHist, pockets, t: lastSaveT, sid: SID, pusherT, inflight: board.coins.length,
     coins: coins.map(c => { const t = c.body.translation(), q = c.body.rotation(); return [c.prize ? "p:" + c.prize : c.mystery ? "m" : c.value, c.value, r3(t.x), r3(t.y), r3(t.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)]; }),
   });
 }
