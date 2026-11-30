@@ -427,9 +427,9 @@ body.compact > *:not(#compact) { display: none !important; }
   .treeHead { padding: 6px 8px; flex-wrap: nowrap; gap: 6px; }
   .treeHead .tabs { flex-wrap: nowrap; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .treeHead .tab { flex: none; font-size: 8px; padding: 6px 6px; }
-  .treeHead .treeCoins { display: none; } /* the counters above already show coins, tokens, gems and parts */
+  .treeHead .treeCoins { position: absolute; top: 3px; right: 10px; margin: 0; font-size: 9px; line-height: 1; color: var(--gold); white-space: nowrap; } /* in the strip above the tabs, so it never pushes HIDE off the row */
   .treeHead .treeClose { margin-left: auto; }
-  .treeHead { position: relative; padding-top: 10px; } .treeHead .grab { position: absolute; left: 0; right: 0; top: 1px; margin: 0; width: auto; } /* the drag handle sits above the row instead of taking its width */
+  .treeHead { position: relative; padding-top: 16px; } .treeHead .grab { position: absolute; left: 0; right: 0; top: 1px; margin: 0; width: auto; } /* the drag handle sits above the row instead of taking its width */
   .treeHead .treeClose { flex: none; font-size: 8px; padding: 6px 7px; }
   .tree { height: min(64vh, 600px); }
   .rebirthBar { flex-wrap: nowrap; gap: 10px; padding: 7px 10px; }
@@ -1163,7 +1163,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.42.1";
+const VERSION = "1.42.2";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
