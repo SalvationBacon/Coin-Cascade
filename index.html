@@ -1163,7 +1163,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.42.0";
+const VERSION = "1.42.1";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -2623,6 +2623,7 @@ function recoverGfx() {
   if (document.hidden || saveBlocked) return;
   if (!window.__gfxLost && !boardWiped()) return;
   try { save(); } catch {}
+  try { if (!$("welcome").hidden) sessionStorage.setItem("cc_welcome", $("welcomeText").textContent); } catch {}
   saveBlocked = true; location.reload();
 }
 renderer.domElement.addEventListener("webglcontextrestored", () => setTimeout(recoverGfx, 100));
@@ -4725,16 +4726,8 @@ if (saved && saved.coins) {
   bank += saved.inflight || 0; // coins that were mid-board when you left come back
   // regen that happened while the game was closed
   const away = Math.max(0, (Date.now() - (saved.t || Date.now())) / 1000);
-  const before = bank;
-  if (bank < regenLimit()) bank = Math.min(regenLimit(), bank + Math.floor(away / regenInterval()));
-  const regenGot = bank - before;
-  // offline earnings: with the Auto Dropper on, 50% of your recent income, for up to 8 hours away
-  let offline = 0;
-  if (autoOwned() && autoOn && !chActive) {
-    offline = Math.floor(Math.min(away, (8 + 2 * al("offline")) * 3600) * incomeRate * (0.5 + 0.1 * al("offline")));
-    bank += offline; earned += offline; runEarned += offline;
-  }
-  if (away >= 60) welcome = { away, regenGot, offline };
+  const g = awayGains(away);
+  if (away >= 60) welcome = { away, ...g };
 } else {
   fillMachine();
   // let the pile settle: a moment with the pusher parked, then a few strokes (nothing counts yet)
@@ -4888,14 +4881,48 @@ $("wheelClose").addEventListener("click", () => { $("wheel").hidden = true; });
 $("wheelSpin").addEventListener("click", () => { sfx.unlock(); spinWheel(); });
 
 // ---------- Welcome back ----------
+// What you get for time away, by the real clock: regen refills, and with the Auto Dropper on, part of your recent income
+// (50%, more with Offline Earnings) for up to 8 hours (more with Offline Earnings). Used when the game starts and when
+// you come back to a game that was left open in the background (the browser pauses it, so nothing ran meanwhile).
+function awayGains(away) {
+  const before = bank;
+  if (bank < regenLimit()) bank = Math.min(regenLimit(), bank + Math.floor(away / regenInterval()));
+  const regenGot = bank - before;
+  let offline = 0;
+  if (autoOwned() && autoOn && !chActive) {
+    offline = Math.floor(Math.min(away, (8 + 2 * al("offline")) * 3600) * incomeRate * (0.5 + 0.1 * al("offline")));
+    bank += offline; earned += offline; runEarned += offline;
+  }
+  return { regenGot, offline };
+}
+function welcomeLines(w) {
+  const lines = [`You were away for ${dur(w.away)}.`];
+  lines.push(w.regenGot > 0 ? `Regen refilled ${fmt(w.regenGot)} coin${w.regenGot === 1 ? "" : "s"}.` : "Your regen was already full.");
+  if (w.offline > 0) lines.push(`The Auto Dropper earned ${fmt(w.offline)} coins while you were gone.`);
+  else if (!autoOwned()) lines.push("Get the Auto Dropper to keep earning while you're away.");
+  return lines.join(" ");
+}
+// left open in the background: count the time when you come back
+let hiddenAt = document.hidden ? Date.now() : 0;
+function backFromHidden() {
+  if (document.hidden) { if (!hiddenAt) hiddenAt = Date.now(); try { save(); } catch {} return; }
+  if (!hiddenAt) return;
+  const away = (Date.now() - hiddenAt) / 1000; hiddenAt = 0;
+  if (away < 60 || saveBlocked || awayOn || IS_MINI_PAGE || location.hash === "#sim") return;
+  const w = { away, ...awayGains(away) };
+  clock.getDelta(); refreshHud(); save();
+  $("welcomeText").textContent = welcomeLines(w);
+  if (titleOpen) welcomeReady = true; else $("welcome").hidden = false;
+}
+document.addEventListener("visibilitychange", backFromHidden);
+addEventListener("pagehide", () => { if (!hiddenAt) hiddenAt = Date.now(); });
+addEventListener("pageshow", e => { if (e.persisted) backFromHidden(); });
 const dur = s => s < 3600 ? `${Math.floor(s / 60)}m ${Math.floor(s % 60)}s` : s < 86400 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
 if (welcome) {
-  const lines = [`You were away for ${dur(welcome.away)}.`];
-  lines.push(welcome.regenGot > 0 ? `Regen refilled ${fmt(welcome.regenGot)} coin${welcome.regenGot === 1 ? "" : "s"}.` : "Your regen was already full.");
-  if (welcome.offline > 0) lines.push(`The Auto Dropper earned ${fmt(welcome.offline)} coins while you were gone.`);
-  else if (!autoOwned()) lines.push("Get the Auto Dropper to keep earning while you're away.");
-  $("welcomeText").textContent = lines.join(" ");
+  $("welcomeText").textContent = welcomeLines(welcome);
   welcomeReady = true; // shown once you press start on the title screen
+} else { // the game reloaded itself to repair wiped graphics: show the card it was showing
+  try { const t = sessionStorage.getItem("cc_welcome"); if (t) { sessionStorage.removeItem("cc_welcome"); $("welcomeText").textContent = t; welcomeReady = true; } } catch {}
 }
 $("welcomeOk").addEventListener("click", () => { $("welcome").hidden = true; sfx.unlock(); sfx.bonus(); });
 
