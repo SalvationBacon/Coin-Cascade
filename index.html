@@ -702,9 +702,16 @@ html.land .eventBanner, html.land .placeBanner, html.land .toast { left: calc(va
 /* on-screen switches for Auto Rebirth and Auto Ascend, once owned (Settings can hide them) */
 .autoBar { display: flex; flex: 0 0 100%; justify-content: flex-end; gap: 6px; pointer-events: auto; }
 .autoBar[hidden] { display: none; }
+.autoBar { flex-wrap: wrap; }
+.autoSw { display: inline-flex; }
 .autoBar button { font-family: var(--display); font-size: 9px; line-height: 1.3; color: var(--muted); background: var(--panel); border: 3px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); padding: 5px 8px; cursor: pointer; }
 .autoBar button.on { color: var(--ink); background: var(--gold); }
-.autoBar button[hidden] { display: none; }
+.autoBar .autoOpt { padding: 5px 6px; margin-left: -3px; }
+.autoPop { position: fixed; z-index: 25; width: min(300px, calc(100vw - 20px)); box-sizing: border-box; padding: 10px 12px; display: grid; gap: 8px; }
+.autoPop h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 10px; color: var(--gold); }
+.autoPop p { margin: 0; font-size: 16px; line-height: 1.15; color: var(--muted); }
+.autoPop .tog { justify-self: start; font-family: var(--display); font-size: 9px; color: var(--fg); background: var(--panel); border: 3px solid var(--ink); padding: 6px 8px; cursor: pointer; }
+.autoPop .tog.on { color: var(--ink); background: var(--gold); }
 html.land .autoBar { justify-content: flex-start; flex-wrap: wrap; }
 @media (max-width: 760px) { .autoBar { justify-content: flex-start; } .autoBar button { font-size: 8px; padding: 5px 6px; } }
 </style>
@@ -725,7 +732,7 @@ html.land .autoBar { justify-content: flex-start; flex-wrap: wrap; }
     <div class="counter box" id="gemBox" hidden><b id="gems">0</b><span>Gems</span></div>
     <div class="counter box" id="partBox" hidden><b id="parts">0</b><span>Parts</span></div>
   </div>
-  <div class="autoBar" id="autoBar" hidden><button type="button" id="hudAutoReb" hidden title="Switch Auto Rebirth on or off"></button><button type="button" id="hudAutoAsc" hidden title="Switch Auto Ascend on or off"></button></div>
+  <div class="autoBar" id="autoBar" hidden></div>
   <button class="chBadge box" id="chBadge" type="button" hidden title="Open the Challenges tab"><b id="chName"></b><span id="chRule"></span><i class="chBar"><i id="chFill"></i></i><span id="chProg"></span></button>
 </div>
 
@@ -809,6 +816,7 @@ html.land .autoBar { justify-content: flex-start; flex-wrap: wrap; }
   <div class="tutCard box" id="tutCard" role="status" aria-live="polite"><b id="tutStep"></b><h2 id="tutTitle"></h2><p id="tutText"></p>
     <div class="row"><button id="tutSkip" type="button">SKIP TIPS</button></div></div></div>
 <div class="rotate" id="rotate" aria-live="polite"><div class="rotIcon" aria-hidden="true"></div><p>Turn your phone upright to play</p></div>
+<div class="autoPop box" id="autoPop" hidden role="dialog" aria-label="Auto options"></div>
 <div class="overlay" id="endCard" hidden><div class="card box"><h2>You've finished the machine!</h2><p id="endStats"></p>
   <p>Every Workshop upgrade is maxed. From here Coin Cascade is endless: the new ENDLESS tab (in Prestige) has Overclock, Gem Forge, Token Mint and Challenge Ladder, with no top level, and every rebuild still raises your Machine Mark. Thanks for playing this far!</p>
   <div class="row"><button id="endOpen" type="button">OPEN ENDLESS</button><button id="endKeep" class="quit" type="button">KEEP PLAYING</button></div></div></div>
@@ -1206,7 +1214,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.42.3";
+const VERSION = "1.42.4";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -1403,13 +1411,98 @@ const fmt = n => {
   if (e >= SUFFIX.length) return n.toExponential(2).replace("e+", "e");
   return txt + SUFFIX[e];
 };
+// On-screen auto switches, once each auto is owned (Settings can hide them). A tap switches it on or off; Auto Rebirth and
+// Auto Ascend also have a ▾ that opens their options (when they go) right here, without opening the shop.
+const REB_AT_CHOICES = [2, 5, 10, 25, 50, 100, 250, 1000, 10000, 0], ASC_AT_CHOICES = [2, 5, 10, 25, 50, 100, 250, 1000, 0];
+const AUTOS = [
+  { id: "reb", label: "REBIRTH", name: "Auto Rebirth", own: () => al("autoreb") > 0, get: () => autoRebOn, set: v => { autoRebOn = v; },
+    opts: { unit: "tokens", list: REB_AT_CHOICES, get: () => autoRebAt, set: v => { autoRebAt = v; }, slow: "Keeps the run going while the tokens on offer are still climbing fast, and rebirths once they level off." } },
+  { id: "asc", label: "ASCEND", name: "Auto Ascend", own: () => wl("autoasc") > 0, get: () => autoAscOn, set: v => { autoAscOn = v; },
+    opts: { unit: "gems", list: ASC_AT_CHOICES, get: () => autoAscAt, set: v => { autoAscAt = v; }, slow: "Keeps the ascension going while the gems on offer are still climbing fast, and ascends once they level off." } },
+  { id: "drop", label: "DROPPER", name: "Auto Dropper", own: () => autoOwned(), get: () => autoOn, set: v => { autoOn = v; } },
+  { id: "buy", label: "BUYER", name: "Auto Buyer", own: () => al("autobuy") > 0, get: () => autoBuyOn, set: v => { autoBuyOn = v; } },
+  { id: "tok", label: "TOKEN BUYER", name: "Token Buyer", own: () => wl("tokbuyer") > 0, get: () => tokBuyOn, set: v => { tokBuyOn = v; } },
+  { id: "gem", label: "GEM BUYER", name: "Gem Buyer", own: () => wl("gembuyer") > 0, get: () => gemBuyOn, set: v => { gemBuyOn = v; } },
+  { id: "qb", label: "QUICK BANK", name: "Quick Bank", own: () => rl("quickbank") > 0, get: () => quickBankOn, set: v => { quickBankOn = v; } },
+];
+let autoSig = "", autoPopId = null, autoMoreBtn = null;
+function autoChanged() { sfx.click?.(); save(); updateAutoBar(); if (autoPopId) renderAutoPop(); if (!$("tree").hidden) renderTree(); }
+// Auto Rebirth and Auto Ascend get their own buttons; the other autos share one AUTOS ▾ card, so the bar stays one row
 function updateAutoBar() {
-  const reb = al("autoreb") > 0, asc = wl("autoasc") > 0, show = settings.autoHud !== false && (reb || asc);
-  $("autoBar").hidden = !show; if (!show) return;
-  const r = $("hudAutoReb"), a = $("hudAutoAsc");
-  r.hidden = !reb; r.textContent = `AUTO REBIRTH ${autoRebOn ? "ON" : "OFF"}`; r.classList.toggle("on", autoRebOn); r.setAttribute("aria-pressed", String(autoRebOn));
-  a.hidden = !asc; a.textContent = `AUTO ASCEND ${autoAscOn ? "ON" : "OFF"}`; a.classList.toggle("on", autoAscOn); a.setAttribute("aria-pressed", String(autoAscOn));
+  const bar = $("autoBar"), all = settings.autoHud === false ? [] : AUTOS.filter(x => x.own()), owned = all.filter(x => x.opts), more = all.filter(x => !x.opts);
+  bar.hidden = !all.length;
+  const sig = all.map(x => x.id).join();
+  if (sig !== autoSig) { // build the buttons when what you own changes
+    autoSig = sig; bar.textContent = "";
+    if (more.length) {
+      const m = document.createElement("button"); m.type = "button"; m.className = "autoOpt autoMore"; m.textContent = "AUTOS ▾"; m.title = "Switch your other autos on or off";
+      m.addEventListener("click", e => { e.stopPropagation(); autoPopId = autoPopId === "more" ? null : "more"; renderAutoPop(m); });
+      autoMoreBtn = m;
+    } else autoMoreBtn = null;
+    for (const x of owned) {
+      const wrap = document.createElement("span"); wrap.className = "autoSw";
+      const t = document.createElement("button"); t.type = "button"; t.dataset.auto = x.id;
+      t.addEventListener("click", () => { x.set(!x.get()); autoChanged(); });
+      wrap.appendChild(t);
+      if (x.opts) { const o = document.createElement("button"); o.type = "button"; o.className = "autoOpt"; o.textContent = "▾"; o.title = `${x.name} options`; o.setAttribute("aria-label", `${x.name} options`);
+        o.addEventListener("click", e => { e.stopPropagation(); autoPopId = autoPopId === x.id ? null : x.id; renderAutoPop(o); }); wrap.appendChild(o); }
+      bar.appendChild(wrap);
+    }
+    if (autoMoreBtn) bar.appendChild(autoMoreBtn); // AUTOS ▾ last
+  }
+  for (const t of bar.querySelectorAll("button[data-auto]")) {
+    const x = AUTOS.find(a => a.id === t.dataset.auto), on = x.get();
+    t.textContent = `${x.label} ${on ? "ON" : "OFF"}`; t.classList.toggle("on", on); t.setAttribute("aria-pressed", String(on)); t.title = `${x.name}: tap to switch ${on ? "off" : "on"}`;
+    const o = t.nextElementSibling; if (o) o.classList.toggle("on", on);
+  }
+  const m = bar.querySelector(".autoMore"); if (m) m.classList.toggle("on", more.some(x => x.get()));
+  if (!all.length && autoPopId) { autoPopId = null; $("autoPop").hidden = true; }
 }
+// the options card for Auto Rebirth / Auto Ascend: on/off, and when it goes (the same choices as in the shop)
+function renderAutoPop(anchor) {
+  const pop = $("autoPop");
+  if (autoPopId === "more") { // the other autos: one switch each
+    const list = AUTOS.filter(a => !a.opts && a.own());
+    if (!list.length) { autoPopId = null; pop.hidden = true; return; }
+    pop.textContent = "";
+    const h = document.createElement("h3"); h.textContent = "Autos"; pop.appendChild(h);
+    for (const a of list) {
+      const t = document.createElement("button"); t.type = "button"; t.className = "tog" + (a.get() ? " on" : ""); t.textContent = `${a.name}: ${a.get() ? "ON" : "OFF"}`; t.setAttribute("aria-pressed", String(a.get()));
+      t.addEventListener("click", () => { a.set(!a.get()); autoChanged(); }); pop.appendChild(t);
+    }
+    const close = document.createElement("button"); close.type = "button"; close.className = "tog"; close.textContent = "CLOSE";
+    close.addEventListener("click", () => { autoPopId = null; pop.hidden = true; }); pop.appendChild(close);
+    pop.hidden = false; placeAutoPop(anchor || document.querySelector("#autoBar .autoMore")); return;
+  }
+  const x = AUTOS.find(a => a.id === autoPopId);
+  if (!x || !x.own()) { autoPopId = null; pop.hidden = true; return; }
+  pop.textContent = "";
+  const h = document.createElement("h3"); h.textContent = x.name; pop.appendChild(h);
+  const t = document.createElement("button"); t.type = "button"; t.className = "tog" + (x.get() ? " on" : ""); t.textContent = x.get() ? "ON (tap to switch off)" : "OFF (tap to switch on)";
+  t.addEventListener("click", () => { x.set(!x.get()); autoChanged(); }); pop.appendChild(t);
+  const p = document.createElement("p"); p.textContent = "When it goes:"; pop.appendChild(p);
+  const chips = document.createElement("div"); chips.className = "chips";
+  for (const n of x.opts.list) {
+    const c = document.createElement("button"); c.type = "button"; c.textContent = n ? `at ${fmt(n)} ${x.opts.unit}` : "when gains slow down"; c.className = n === x.opts.get() ? "on" : "";
+    if (!n) c.title = x.opts.slow;
+    c.addEventListener("click", () => { x.opts.set(n); autoChanged(); }); chips.appendChild(c);
+  }
+  pop.appendChild(chips);
+  const close = document.createElement("button"); close.type = "button"; close.className = "tog"; close.textContent = "CLOSE";
+  close.addEventListener("click", () => { autoPopId = null; pop.hidden = true; }); pop.appendChild(close);
+  pop.hidden = false;
+  placeAutoPop(anchor || document.querySelector(`#autoBar button[data-auto="${x.id}"]`));
+}
+// under its button, kept on screen
+function placeAutoPop(btn) {
+  const pop = $("autoPop"); if (!btn) return;
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight;
+  let top = r.bottom + 6; if (top + hh > innerHeight - 8) top = Math.max(8, r.top - 6 - hh);
+  pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + "px"; pop.style.top = top + "px";
+}
+addEventListener("pointerdown", e => { if (autoPopId && !e.target.closest("#autoPop, .autoOpt")) { autoPopId = null; $("autoPop").hidden = true; } });
+addEventListener("keydown", e => { if (e.code === "Escape" && autoPopId) { autoPopId = null; $("autoPop").hidden = true; } });
+addEventListener("resize", () => { if (autoPopId) renderAutoPop(); });
 function refreshHud() {
   updateAutoBar();
   $("bank").textContent = fmt(bank); $("earned").textContent = fmt(runEarned);
@@ -3806,8 +3899,8 @@ function renderSettings() {
   const mb = document.createElement("button"); mb.type = "button"; mb.textContent = settings.calm ? "CALM MODE: ON" : "CALM MODE: OFF";
   mb.addEventListener("click", () => { settings.calm = !settings.calm; saveSettings(); renderTree(); });
   mo.appendChild(mb); w.appendChild(mo);
-  if (al("autoreb") || wl("autoasc")) {
-    const ah = card("", "Auto switches", [["On-screen buttons under the counters to switch Auto Rebirth and Auto Ascend on or off.", ""]]);
+  if (AUTOS.some(x => x.own())) {
+    const ah = card("", "Auto switches", [["On-screen buttons under the counters for the autos you own: tap Auto Rebirth or Auto Ascend to switch it on or off, or its ▾ to choose when it goes. AUTOS ▾ switches the others (Auto Dropper, buyers, Quick Bank).", ""]]);
     const ab = document.createElement("button"); ab.type = "button"; ab.textContent = settings.autoHud !== false ? "SHOW ON SCREEN: ON" : "SHOW ON SCREEN: OFF";
     ab.addEventListener("click", () => { settings.autoHud = settings.autoHud === false; saveSettings(); updateAutoBar(); renderTree(); });
     ah.appendChild(ab); w.appendChild(ah);
@@ -5471,8 +5564,7 @@ function startTut() { if (titleOpen) return; $("tree").hidden || setPanel(false)
 // finishing the tips covers BANK; skipping them leaves the BANK tip to show on the first coin in the tray
 function endTut(done) { tutI = -1; cancelAnimationFrame(tutRaf); window.__tutOn = false; $("tut").hidden = true; settings.seenTut = true; if (done === true) settings.seenBank = true; saveSettings(); }
 $("tutSkip").addEventListener("click", () => endTut(false));
-$("hudAutoReb").addEventListener("click", () => { autoRebOn = !autoRebOn; sfx.click?.(); save(); updateAutoBar(); if (!$("tree").hidden) renderTree(); });
-$("hudAutoAsc").addEventListener("click", () => { autoAscOn = !autoAscOn; sfx.click?.(); save(); updateAutoBar(); if (!$("tree").hidden) renderTree(); });
+
 $("rebText").addEventListener("click", () => $("rebText").classList.toggle("open")); // phones show 3 lines; tap for the rest
 
 // ---------- Portrait only on phones ----------
