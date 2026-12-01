@@ -665,6 +665,48 @@ html.land .tree { width: min(380px, 40vw); box-sizing: border-box; }
   html.land .tutCard button { font-size: 9px; padding: 5px 7px; }
 }
 html.land .eventBanner, html.land .placeBanner, html.land .toast { left: calc(var(--sideL, 0px) + (100vw - var(--panelW, 84px) - var(--sideL, 0px)) / 2); }
+
+/* ---- 1.42.3 ---- */
+/* Peg Mover: the instructions never take taps meant for the pegs (only DONE does); on phones they sit over the coin tray, off the board */
+.placeBanner { pointer-events: none; box-sizing: border-box; max-width: none; } .placeBanner button { pointer-events: auto; flex: none; }
+@media (max-width: 760px) {
+  .placeBanner { padding: 8px 10px; font-size: 15px; }
+}
+/* arcade panels: never taller than the window. Short windows (the itch embed at 960x540, small laptop windows) start them
+   near the top and shrink the picture, so the bets and START stay on screen; anything left over scrolls */
+.flip, .wheelPanel { box-sizing: border-box; max-height: calc(100vh - 100px - env(safe-area-inset-top, 0px)); overflow-y: auto; }
+@media (min-width: 761px) and (max-height: 760px) {
+  .flip, .wheelPanel { top: calc(10px + env(safe-area-inset-top, 0px)); max-height: calc(100vh - 20px - env(safe-area-inset-top, 0px)); }
+  #towerCanvas { height: clamp(110px, calc(100vh - 330px), 300px); width: auto; aspect-ratio: 70 / 120; }
+  #flipCoin { height: clamp(84px, calc(100vh - 380px), 168px); width: auto; aspect-ratio: 64 / 84; }
+  #wheelCanvas { width: clamp(120px, calc(100vh - 250px), 200px); height: auto; aspect-ratio: 1; }
+}
+@media (max-width: 760px) {
+  .flip, .wheelPanel { max-height: calc(100vh - var(--dockH, 64px) - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  #towerCanvas { height: clamp(110px, calc(100vh - 480px), 240px); width: auto; aspect-ratio: 70 / 120; }
+}
+/* the shop's wallet line: every currency in play, current one first, in a readable size */
+.treeCoins { font-family: var(--body); font-size: 18px; line-height: 1.1; color: var(--muted); }
+.treeCoins b { font-weight: 400; color: var(--gold); }
+@media (min-width: 761px) { .treeHead .treeCoins { order: 3; flex: 0 0 100%; margin: 0; } } /* tabs and HIDE on the first row, the wallet under them */
+@media (max-width: 760px) {
+  /* phones: the counters at the top stay readable while the shop is open (the sheet stops below them, and the title
+     steps aside to make room); the strip above the tabs shows this tab's currency, bigger than before */
+  body.panelOpen .marquee { display: none; }
+  .tree { height: min(64vh, 600px, calc(100vh - var(--dockH, 64px) - var(--hudB, 0px) - 8px)); }
+  .treeInfo { flex-shrink: 1; min-height: 64px; }
+  .treeHead { padding-top: 22px; }
+  .treeHead .treeCoins { font-family: var(--display); font-size: 12px; top: 5px; }
+  .treeHead .treeCoins .more { display: none; }
+}
+/* on-screen switches for Auto Rebirth and Auto Ascend, once owned (Settings can hide them) */
+.autoBar { display: flex; flex: 0 0 100%; justify-content: flex-end; gap: 6px; pointer-events: auto; }
+.autoBar[hidden] { display: none; }
+.autoBar button { font-family: var(--display); font-size: 9px; line-height: 1.3; color: var(--muted); background: var(--panel); border: 3px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); padding: 5px 8px; cursor: pointer; }
+.autoBar button.on { color: var(--ink); background: var(--gold); }
+.autoBar button[hidden] { display: none; }
+html.land .autoBar { justify-content: flex-start; flex-wrap: wrap; }
+@media (max-width: 760px) { .autoBar { justify-content: flex-start; } .autoBar button { font-size: 8px; padding: 5px 6px; } }
 </style>
 </head>
 <body>
@@ -683,6 +725,7 @@ html.land .eventBanner, html.land .placeBanner, html.land .toast { left: calc(va
     <div class="counter box" id="gemBox" hidden><b id="gems">0</b><span>Gems</span></div>
     <div class="counter box" id="partBox" hidden><b id="parts">0</b><span>Parts</span></div>
   </div>
+  <div class="autoBar" id="autoBar" hidden><button type="button" id="hudAutoReb" hidden title="Switch Auto Rebirth on or off"></button><button type="button" id="hudAutoAsc" hidden title="Switch Auto Ascend on or off"></button></div>
   <button class="chBadge box" id="chBadge" type="button" hidden title="Open the Challenges tab"><b id="chName"></b><span id="chRule"></span><i class="chBar"><i id="chFill"></i></i><span id="chProg"></span></button>
 </div>
 
@@ -1163,7 +1206,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.42.2";
+const VERSION = "1.42.3";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -1360,7 +1403,15 @@ const fmt = n => {
   if (e >= SUFFIX.length) return n.toExponential(2).replace("e+", "e");
   return txt + SUFFIX[e];
 };
+function updateAutoBar() {
+  const reb = al("autoreb") > 0, asc = wl("autoasc") > 0, show = settings.autoHud !== false && (reb || asc);
+  $("autoBar").hidden = !show; if (!show) return;
+  const r = $("hudAutoReb"), a = $("hudAutoAsc");
+  r.hidden = !reb; r.textContent = `AUTO REBIRTH ${autoRebOn ? "ON" : "OFF"}`; r.classList.toggle("on", autoRebOn); r.setAttribute("aria-pressed", String(autoRebOn));
+  a.hidden = !asc; a.textContent = `AUTO ASCEND ${autoAscOn ? "ON" : "OFF"}`; a.classList.toggle("on", autoAscOn); a.setAttribute("aria-pressed", String(autoAscOn));
+}
 function refreshHud() {
+  updateAutoBar();
   $("bank").textContent = fmt(bank); $("earned").textContent = fmt(runEarned);
   $("tokBox").hidden = !(rebirths > 0 || tokens > 0); $("tokens").textContent = fmt(tokens);
   $("gemBox").hidden = !(ascensions > 0 || gems > 0); $("gems").textContent = fmt(gems);
@@ -1489,6 +1540,8 @@ function fitCamera() {
   const signY = (1 - tmpFit.set(0, 10.1, -2.4).project(camera).y) / 2 * H;
   const gapTop = topR ? topR.bottom : 0;
   root.setProperty("--gapTop", Math.round(gapTop) + "px");
+  root.setProperty("--hudB", Math.round(topR ? topR.bottom : 0) + "px");
+  placeBannerAt(); // the machine (and its tray) may have moved
   root.setProperty("--gapH", Math.round(Math.max(0, signY - gapTop)) + "px");
 }
 // pull the camera back until the machine fits (closest that fits = biggest on screen), then slide it into the gap
@@ -2160,7 +2213,15 @@ function trimPegs() {
   }
 }
 const tapWord = () => matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
+// the instructions sit on the coin tray (nothing to do there while moving pegs), never over the board
+function placeBannerAt() {
+  const bn = $("placeBanner"), v = $("vault").getBoundingClientRect(); if (bn.hidden || !v.height) return;
+  const w = Math.min(innerWidth - 16, Math.max(260, v.width - 8));
+  Object.assign(bn.style, { left: v.left + v.width / 2 + "px", top: Math.max(8, Math.min(innerHeight - bn.offsetHeight - 8, v.top + 4)) + "px", bottom: "auto", width: w + "px" });
+}
+addEventListener("resize", () => placeBannerAt());
 function moveText() {
+  requestAnimationFrame(placeBannerAt);
   $("placeText").textContent = held ? `${tapWord()} where your ${PEG_TYPES[held.type].name} should go (or on another special peg to swap them).`
     : Object.keys(pegMap).length ? `${tapWord()} one of your special pegs to pick it up.` : "You don't have any special pegs to move yet.";
 }
@@ -2914,10 +2975,22 @@ const selectedIn = { main: "regen", reb: "golden", asc: "shine", work: "plating"
 const byId = (T, id) => T.list.find(u => u.id === id);
 // open = can be bought; locked = shown as "?" next to something open; hidden = not shown yet
 // an upgrade that needs something from a prestige tree first (the Auto Dropper) stays hidden until you have it
+// Automation upgrades are always findable: instead of hiding in the fog they show by name ("gated"), with the upgrade they
+// come after (or Auto Dropper's own requirement). Their parents show as "?" so the path is visible. Costs and unlocking are unchanged.
+const AUTO_IDS = new Set(["auto", "autounlock", "autostart", "autoreb", "autobuy", "quickbuy", "autoasc", "builtin", "tokbuyer", "gembuyer", "bulkbuy"]);
+const autoPath = new Map(); // tree list -> ids of the ancestors of automation upgrades
+function onAutoPath(T, u) {
+  if (!autoPath.has(T.list)) { const ids = new Set(); for (const a of T.list) if (AUTO_IDS.has(a.id)) for (let p = byId(T, a.parent); p; p = byId(T, p.parent)) ids.add(p.id); autoPath.set(T.list, ids); }
+  return autoPath.get(T.list).has(u.id);
+}
 const nodeState = (T, u) => {
-  const st = !u.parent || T.lv(u.parent) > 0 ? "open" : nodeState(T, byId(T, u.parent)) === "open" ? "locked" : "hidden";
-  return u.req && !u.req() ? "hidden" : st;
+  const st0 = !u.parent || T.lv(u.parent) > 0 ? "open" : nodeState(T, byId(T, u.parent)) === "open" ? "locked" : "hidden";
+  const st = u.req && !u.req() ? "hidden" : st0;
+  if (st !== "open" && AUTO_IDS.has(u.id)) return "gated";
+  if (st === "hidden" && !u.req && onAutoPath(T, u)) return "locked";
+  return st;
 };
+const gateText = (T, u) => u.req && !u.req() ? u.reqText : `After ${(byId(T, u.parent) || {}).name || "?"}`;
 let railsBuilt = false;
 // what the middle (jackpot) and edge slots pay, with every bonus counted (l = the Jackpot Value / Edge Payout level)
 const jackpotPay = (l = lvl("jackpot")) => (wl("jack10") ? 10 : 5) + l + chRw("nojack") + 2 * al("fever") + 2 * chRw("jackonly") + (msHas("jack500") ? 1 : 0);
@@ -2976,6 +3049,14 @@ function extents(T) {
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 const nodeCenter = (T, u) => { const e = extents(T); return [24 + (u.x - e.minX) * CELL_W + CELL_W / 2, 24 + (u.y - e.minY) * CELL_H + CELL_H / 2]; };
+// the shop's wallet: this tab's currency first, then the others in play (phones show just the first; the counters above show the rest)
+function setWallet(unit) {
+  const all = [["coins", bank, true], ["tokens", tokens, !$("tokBox").hidden], ["gems", gems, !$("gemBox").hidden], ["parts", parts, !$("partBox").hidden]];
+  const main = all.find(a => a[0] === unit) || all[0], rest = all.filter(a => a !== main && a[2]);
+  const el = $("treeCoins"), b = document.createElement("b"), m = document.createElement("span");
+  b.textContent = `${fmt(main[1])} ${main[0]}`; m.className = "more"; m.textContent = rest.map(a => ` · ${fmt(a[1])} ${a[0]}`).join("");
+  el.replaceChildren(b, m);
+}
 function renderTree() {
   updateRail();
   if ($("tree").hidden) return;
@@ -2983,12 +3064,12 @@ function renderTree() {
   const listTab = !TREES[treeId];
   $("treeInfo").hidden = listTab && treeId !== "mainlist";
   if (listTab) {
-    $("rebirthBar").hidden = true; $("treeCoins").textContent = treeId === "endless" ? `${fmt(parts)} parts` : `${fmt(bank)} coins`;
+    $("rebirthBar").hidden = true; setWallet(treeId === "endless" ? "parts" : "coins");
     const a = $("treeArea"); a.style.width = ""; a.style.height = ""; a.style.zoom = ""; updateZoomBar(); placeTree();
     return treeId === "mainlist" ? renderList() : treeId === "endless" ? renderEndless() : treeId === "arcade" ? renderArcade() : treeId === "ach" ? renderAch() : treeId === "ch" ? renderChallenges() : treeId === "goals" ? renderGoals() : treeId === "stats" ? renderStats() : treeId === "style" ? renderStyle() : treeId === "help" ? renderHelp() : renderSettings();
   }
   const T = TREES[treeId], e = extents(T), area = $("treeArea");
-  $("treeCoins").textContent = `${fmt(T.has())} ${T.unit}`;
+  setWallet(T.unit);
   renderRebirthBar();
   const W = 48 + (e.maxX - e.minX + 1) * CELL_W, H = 48 + (e.maxY - e.minY + 1) * CELL_H;
   area.style.width = W + "px"; area.style.height = H + "px"; area.style.zoom = treeZoom(); updateZoomBar(); placeTree();
@@ -3014,7 +3095,7 @@ function renderTree() {
     b.className = "node" + (st === "locked" ? " locked" : maxed ? " maxed" : T.has() >= T.cost(u) ? " afford" : "") + (selectedIn[treeId] === u.id ? " sel" : "");
     b.style.left = cx - NODE_W / 2 + "px"; b.style.top = cy - NODE_H / 2 + "px";
     b.innerHTML = '<span class="nm"></span><span class="lv"></span>';
-    if (st === "gated") { b.querySelector(".nm").textContent = u.name; b.querySelector(".lv").textContent = u.reqText; b.disabled = true; b.classList.add("locked", "gated"); }
+    if (st === "gated") { b.querySelector(".nm").textContent = u.name; b.querySelector(".lv").textContent = gateText(T, u); b.disabled = true; b.classList.add("locked", "gated"); }
     else if (st === "locked") { b.querySelector(".nm").textContent = "?"; b.disabled = true; b.setAttribute("aria-label", "Locked upgrade"); }
     else {
       b.querySelector(".nm").textContent = u.name;
@@ -3150,6 +3231,7 @@ function renderRebirthBar() {
 $("rebBtn").addEventListener("click", () => {
   if ((treeId === "work" ? partGain() : treeId === "asc" ? gemGain() : tokenGain()) < 1) return;
   if (Date.now() - rebArmed > 3000) { rebArmed = Date.now(); renderRebirthBar(); setTimeout(renderRebirthBar, 3100); return; }
+  try { sessionStorage.setItem("cc_spendTab", treeId === "work" ? "work" : treeId === "asc" ? "asc" : "reb"); } catch {}
   if (treeId === "work") doRebuild(); else if (treeId === "asc") doAscend(); else doRebirth();
 });
 let shopSig = "";
@@ -3166,8 +3248,8 @@ function refreshShop() {
   const sig = treeId + "|" + (T ? T.list.map(u => nodeState(T, u)[0] + T.lv(u.id) + (T.has() >= T.cost(u) ? "y" : "n")).join("")
     : [ups.flip, ups.wheel, ups.reels, ups.mystery, ups.events, ups.tower, ups.scratch, ups.flipgate, inPlay > 0, $("wheelBtn").classList.contains("ready")].join());
   if (sig !== shopSig) { shopSig = sig; renderTree(); return; }
-  if (T) { $("treeCoins").textContent = `${fmt(T.has())} ${T.unit}`; renderRebirthBar(); updateInfoCost(); }
-  else { $("treeCoins").textContent = `${fmt(bank)} coins`; const m = $("arcWheel"); if (m) m.style.width = wheelPct() + "%"; }
+  if (T) { setWallet(T.unit); renderRebirthBar(); updateInfoCost(); }
+  else { setWallet(treeId === "endless" ? "parts" : "coins"); const m = $("arcWheel"); if (m) m.style.width = wheelPct() + "%"; }
 }
 function updateInfoCost() {
   const info = $("treeInfo"); if (info.hidden) return;
@@ -3724,6 +3806,12 @@ function renderSettings() {
   const mb = document.createElement("button"); mb.type = "button"; mb.textContent = settings.calm ? "CALM MODE: ON" : "CALM MODE: OFF";
   mb.addEventListener("click", () => { settings.calm = !settings.calm; saveSettings(); renderTree(); });
   mo.appendChild(mb); w.appendChild(mo);
+  if (al("autoreb") || wl("autoasc")) {
+    const ah = card("", "Auto switches", [["On-screen buttons under the counters to switch Auto Rebirth and Auto Ascend on or off.", ""]]);
+    const ab = document.createElement("button"); ab.type = "button"; ab.textContent = settings.autoHud !== false ? "SHOW ON SCREEN: ON" : "SHOW ON SCREEN: OFF";
+    ab.addEventListener("click", () => { settings.autoHud = settings.autoHud === false; saveSettings(); updateAutoBar(); renderTree(); });
+    ah.appendChild(ab); w.appendChild(ah);
+  }
   // music
   const mu = card("", "Music", [[`Five original chiptune tracks that shuffle: ${TRACKS.map(t => t.name).join(", ")}.`, ""]]);
   const mt = document.createElement("button"); mt.type = "button"; mt.textContent = settings.music ? "MUSIC: ON" : "MUSIC: OFF";
@@ -5067,6 +5155,8 @@ function startGame() {
   try { const n = sessionStorage.getItem("cc_rebuilt"); if (n) { sessionStorage.removeItem("cc_rebuilt"); setTimeout(() => { sfx.rebuilt(); showToast("MACHINE REBUILT", `+${n} part${n === "1" ? "" : "s"}: spend them in the Workshop`); }, 700); } } catch {}
   try { sessionStorage.setItem("cc_inGame", "1"); } catch {}
   setTimeout(checkEnd, 2500);
+  // back from a rebirth, ascension or rebuild you pressed yourself: open the shop where the new tokens, gems or parts are spent
+  try { const tab = sessionStorage.getItem("cc_spendTab"); if (tab) { sessionStorage.removeItem("cc_spendTab"); setTimeout(() => { if ($("tree").hidden || sectionOf(treeId) !== "prestige") openSection("prestige"); openTab(tab); }, 300); } } catch {}
   sfx.unlock(); sfx.bonus();
   clock.getDelta(); // don't count the time spent on the title
   if (welcomeReady) { welcomeReady = false; $("welcome").hidden = false; }
@@ -5381,6 +5471,8 @@ function startTut() { if (titleOpen) return; $("tree").hidden || setPanel(false)
 // finishing the tips covers BANK; skipping them leaves the BANK tip to show on the first coin in the tray
 function endTut(done) { tutI = -1; cancelAnimationFrame(tutRaf); window.__tutOn = false; $("tut").hidden = true; settings.seenTut = true; if (done === true) settings.seenBank = true; saveSettings(); }
 $("tutSkip").addEventListener("click", () => endTut(false));
+$("hudAutoReb").addEventListener("click", () => { autoRebOn = !autoRebOn; sfx.click?.(); save(); updateAutoBar(); if (!$("tree").hidden) renderTree(); });
+$("hudAutoAsc").addEventListener("click", () => { autoAscOn = !autoAscOn; sfx.click?.(); save(); updateAutoBar(); if (!$("tree").hidden) renderTree(); });
 $("rebText").addEventListener("click", () => $("rebText").classList.toggle("open")); // phones show 3 lines; tap for the rest
 
 // ---------- Portrait only on phones ----------
