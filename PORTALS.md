@@ -96,3 +96,10 @@ Checked against Kongregate's developer help (2026): HTML5 upload is one `index.h
 `node tools/make-covers.js` draws the three covers in the game's pixel style (Press Start 2P plus a pegboard painted with rectangles). The only words are COIN CASCADE. They are not part of the game zip.
 
 The preview clips are silent, 18 seconds, with the cursor hidden. They are recorded from the cabinet with the counters and side menu hidden, then scaled so the machine fills the frame. Landscape is a 16:9 crop of that view. They are not produced by `build-portals.js` and they are not committed. The pull request attaches the latest zips, covers, and clips.
+
+## itch and downloadable zips
+
+`node tools/build-downloads.js` writes two zips from the public build (it checks that `sw.js` matches `VERSION` first):
+
+- `dist/itch/coin-cascade-itch-v<version>.zip`: the public web build as it is (index.html at the root, `lib/`, icons, manifest, service worker). Upload it to itch as an HTML5 game. Cloud save stays in.
+- `dist/download/coin-cascade-v<version>.zip`: one self-contained `Coin Cascade.html` (the 3D and physics libraries and both fonts are packed inside, because browsers won't load separate files from a `file://` page), plus a README and the font licences. It plays offline with a double-click; progress is kept in that browser.

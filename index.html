@@ -1214,7 +1214,7 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.42.4";
+const VERSION = "1.42.5";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
@@ -1329,7 +1329,7 @@ const ACH = [
   { id: "a_tilt", name: "Tilt!", how: "Use TILT 25 times", ok: () => S("tilts") >= 25 },
   { id: "a_major", name: "Top of the Stack", how: "Win the Coin Stacker MAJOR", ok: () => S("stackMajor") >= 1 },
   // row 8: the long game
-  { id: "a_layouts", name: "Redecorator", how: "Play on all four board layouts", ok: () => ["classic", "lanes", "fortune", "golden"].every(k => stats["lay_" + k]) },
+  { id: "a_layouts", name: "Redecorator", how: "Play on all four board layouts", hint: () => layoutHint(), ok: () => ["classic", "lanes", "fortune", "golden"].every(k => stats["lay_" + k]) },
   { id: "a_reb50", name: "Born Again", how: "Rebirth 50 times", ok: () => rebirths >= 50 },
   { id: "a_asc10", name: "Sky High", how: "Ascend 10 times", ok: () => ascensions >= 10 },
   { id: "a_mark10", name: "Mark Ten", how: "Reach Machine Mark 10", ok: () => rebuilds >= 9 },
@@ -1888,7 +1888,7 @@ const layoutOpen = k => LAYOUTS[k].ok({ aup: typeof aups !== "undefined" ? aups 
 let layout = saved && LAYOUTS[saved.layout] && LAYOUTS[saved.layout].ok(saved) ? saved.layout : "classic";
 BOARD.slots = LAYOUTS[layout].slots.slice();
 const SLOT_KIND = BOARD.slots.slice();
-if (saved && saved.stats) saved.stats["lay_" + layout] = 1;
+stats["lay_" + layout] = 1; // Redecorator: every layout you play on counts (this used to write to a copy that was thrown away)
 const SLOT_COLORS = { 0: "#07080b", 1: "#10141c", 3: "#0f4f4b", 5: "#8a4a04" };
 const SLOT_RIM = { 0: "#3a2030", 1: "#3a4458", 3: "#3fd0c0", 5: "#ffd24a" };
 const boardCanvas = document.createElement("canvas");
@@ -2907,6 +2907,8 @@ const startCoins = (l = rl("headstart")) => HEADSTART[l] + 100 * al("gemstart");
 const tokenMult = (l = rl("tokens")) => Math.pow(1.2, wl("tokmint")) * (1 + wl("tokpress")) * (achRow(3) ? 1.1 : 1) * (msHas("chlv15") ? 1.1 : 1) * (msHas("reb25") ? 1.1 : 1) * (1 + 0.2 * l) * (1 + 0.5 * al("fountain")) * (msHas("reb5") ? 1.1 : 1) * (msHas("gems10") ? 1.1 : 1);
 // rebirth unlocks at 1,000 coins earned in a run (about 20 minutes on a first run): 2 tokens, then 3 at 2.25K, 4 at 4K, 6 at 9K ...
 const REBIRTH_AT = 1000;
+// a quicker start (1.42.5): the first two levels of every machine upgrade cost 25% less; level 3 onwards is unchanged
+const EARLY_LEVELS = 2, EARLY_DISCOUNT = 0.75;
 const LATE = 1.25;   // each level of a node costs this much more than the last step did
 const SPREAD = 1.03; // after your first 20 machine levels in a run, every level bought makes all machine upgrades this much dearer
 const machineLevels = () => { let n = 0; for (const k in ups) n += ups[k] || 0; return n; };
@@ -3047,6 +3049,7 @@ const WUPGRADES = [
   { id: "tokbuyer", name: "Token Buyer", x: -4, y: 0, parent: "autoasc", max: 1, base: 4, grow: 1, text: l => l ? `Buys the cheapest Rebirth tree upgrade you can afford (${tokBuyOn ? "on" : "off"})` : "You spend tokens by hand" },
   { id: "bulkbuy", name: "Bulk Orders", x: -4, y: 2, parent: "gembuyer", max: 2, base: 6, grow: 2, text: l => l >= 2 ? "Token Buyer and Gem Buyer buy everything you can afford, straight away" : `Token Buyer and Gem Buyer shop every ${[2, 1][l]}s (up to 3 at a time)` },
   { id: "gembuyer", name: "Gem Buyer", x: -4, y: 1, parent: "tokbuyer", max: 1, base: 8, grow: 1, text: l => l ? `Buys the cheapest Ascension tree upgrade you can afford (${gemBuyOn ? "on" : "off"})` : "You spend gems by hand" },
+  { id: "steady", name: "Steady Hands", x: 2, y: 2, parent: "tiltbar", max: 3, base: 2, grow: 2, text: l => l ? `Coin Stacker blocks slide ${10 * l}% slower` : "Coin Stacker blocks slide at their usual speed" },
   { id: "builtin", name: "Built-in Dropper", x: -2, y: -1, parent: "gempress", max: 1, base: 2, grow: 1, text: l => l ? `The Auto Dropper is part of the machine: owned in every run, kept through rebuilds (${autoOn ? "on" : "off"})` : "Automation and Auto From Start reset when you rebuild" },
   { id: "autoasc", name: "Auto Ascend", x: -3, y: 0, parent: "gempress", max: 1, base: 6, grow: 1, text: l => l ? (autoAscAt ? `Ascends for you at ${fmt(autoAscAt)} gems` : "Ascends for you when your gem gain slows down") : "You ascend by hand" },
 ];
@@ -3054,11 +3057,11 @@ const WUPGRADES = [
 // machine); levels bought before this change keep working, they just show up there.
 const ENDLESS = WUPGRADES.filter(u => u.endless);
 const workDone = () => WUPGRADES.every(u => u.endless || wl(u.id) >= u.max);
-const endlessOpen = () => workDone();
+const endlessOpen = () => workDone() || endSeen; // once finished, it stays open (new Workshop upgrades don't take it away)
 const TREES = {
   work: { list: WUPGRADES.filter(u => !u.endless), lv: wl, set: (id, v) => { wups[id] = v; }, cost: u => Math.ceil(u.base * Math.pow(u.grow, wl(u.id))), has: () => parts, pay: c => { parts -= c; }, unit: "parts" },
   // each level also costs LATE× more than the step before it, so the top levels of a node take several runs to reach
-  main: { list: UPGRADES, lv: lvl, set: (id, v) => { ups[id] = v; }, cost: u => { const l = lvl(u.id); return Math.ceil((u.id === "value" ? Math.pow(0.85, rl("bargain")) : 1) * u.base * Math.pow(u.grow, l) * Math.pow(LATE, l * (l - 1) / 2) * Math.pow(SPREAD, Math.max(0, machineLevels() - 20)) * cheaper()); }, has: () => bank, pay: c => { bank -= c; }, unit: "coins" },
+  main: { list: UPGRADES, lv: lvl, set: (id, v) => { ups[id] = v; }, cost: u => { const l = lvl(u.id); return Math.ceil((l < EARLY_LEVELS ? EARLY_DISCOUNT : 1) * (u.id === "value" ? Math.pow(0.85, rl("bargain")) : 1) * u.base * Math.pow(u.grow, l) * Math.pow(LATE, l * (l - 1) / 2) * Math.pow(SPREAD, Math.max(0, machineLevels() - 20)) * cheaper()); }, has: () => bank, pay: c => { bank -= c; }, unit: "coins" },
   asc: { list: AUPGRADES, lv: al, set: (id, v) => { aups[id] = v; }, cost: u => Math.ceil(u.base * Math.pow(u.grow, al(u.id))), has: () => gems, pay: c => { gems -= c; }, unit: "gems" },
   reb: { list: RUPGRADES, lv: rl, set: (id, v) => { rups[id] = v; }, cost: u => Math.ceil(u.base * Math.pow(u.grow, rl(u.id))), has: () => tokens, pay: c => { tokens -= c; }, unit: "tokens" },
 };
@@ -3299,7 +3302,7 @@ function renderRebirthBar() {
       ? `Rebuild: reset your machine, tokens, gems and both prestige trees for ${n} part${n > 1 ? "s" : ""} (${fmt(gemsRb)} gems earned since your last rebuild), and your machine goes up to Mark ${rebuilds + 2} (+${10 * (rebuilds + 1)}% payouts). You keep parts, the Workshop, milestones, achievements and challenges.`
       : `Earn ${RB_AT} gems since your last rebuild to rebuild for parts. So far: ${fmt(gemsRb)}.`;
     if (rebuilds > 0) $("rebText").textContent = `Machine Mark ${rebuilds + 1}: +${10 * rebuilds}% payouts. ` + $("rebText").textContent;
-    const wb = $("rebBtn"); wb.disabled = n < 1;
+    const wb = $("rebBtn"); wb.disabled = n < 1 || resetting;
     wb.textContent = Date.now() - rebArmed < 3000 ? "CLICK TO CONFIRM" : `REBUILD +${n}`;
     return;
   }
@@ -3318,10 +3321,11 @@ function renderRebirthBar() {
     ? `Rebirth: start a fresh machine and get ${n} token${n > 1 ? "s" : ""} (you earned ${fmt(runEarned)} coins this run). You keep your tokens and this tree.`
     : `Earn ${fmt(REBIRTH_AT)} coins in a run to rebirth for tokens. This run: ${fmt(runEarned)} coins.`;
   const b = $("rebBtn");
-  b.disabled = n < 1;
+  b.disabled = n < 1 || resetting;
   b.textContent = Date.now() - rebArmed < 3000 ? "CLICK TO CONFIRM" : `REBIRTH +${n}`;
 }
 $("rebBtn").addEventListener("click", () => {
+  if (resetting || saveBlocked) return;
   if ((treeId === "work" ? partGain() : treeId === "asc" ? gemGain() : tokenGain()) < 1) return;
   if (Date.now() - rebArmed > 3000) { rebArmed = Date.now(); renderRebirthBar(); setTimeout(renderRebirthBar, 3100); return; }
   try { sessionStorage.setItem("cc_spendTab", treeId === "work" ? "work" : treeId === "asc" ? "asc" : "reb"); } catch {}
@@ -3594,6 +3598,16 @@ const ACH_PROG = {
   a_forge: () => [wl("overclock") + wl("gemforge") + wl("tokmint") + wl("lathe"), 10], a_ch60: () => [chLevelsTotal(), 60], a_earn1t: () => [earned, 1e12], a_all: () => [ACH.filter(a => a.id !== "a_all" && achDone[a.id]).length, ACH.length - 1],
 };
 const achProg = a => { const f = ACH_PROG[a.id]; if (!f || achDone[a.id] || (a.secret && a.id !== "a_all")) return null; const [v, g] = f(); return [Math.min(Math.floor(v || 0), g), g]; };
+// Redecorator's hint: what's played, what's left (and how to unlock it), and where to switch
+function layoutHint() {
+  const done = [], left = [];
+  for (const [k, L] of Object.entries(LAYOUTS)) {
+    if (stats["lay_" + k]) done.push(L.name);
+    else left.push(layoutOpen(k) ? `${L.name} (unlocked)` : `${L.name} (${L.how.charAt(0).toLowerCase() + L.how.slice(1)})`);
+  }
+  return `Play at least once on each board layout: Classic, Lucky Lanes, Fortune Row and Golden Mile. Switch layouts in Menu → Style → Board layout. `
+    + (done.length ? `Played: ${done.join(", ")}. ` : "") + (left.length ? `Still to play: ${left.join(", ")}.` : "");
+}
 function renderAch() {
   const area = $("treeArea"); area.textContent = "";
   const wrap = document.createElement("div"); wrap.className = "achWrap";
@@ -3605,7 +3619,7 @@ function renderAch() {
     const got = achDone[a.id], hide = a.secret && !got;
     info.innerHTML = "<b></b><span></span>";
     info.querySelector("b").textContent = (got ? "✓ " : "") + (hide ? "Secret achievement" : a.name);
-    info.querySelector("span").textContent = hide ? "Keep playing and you might stumble into it." : a.how;
+    info.querySelector("span").textContent = hide ? "Keep playing and you might stumble into it." : a.hint ? a.hint() : a.how;
     const pr = !hide && achProg(a);
     if (pr) {
       const bar = document.createElement("i"); bar.className = "achBar"; const f = document.createElement("i"); f.style.width = (pr[0] / pr[1] * 100) + "%"; bar.appendChild(f);
@@ -3779,7 +3793,7 @@ function renderHelp() {
       "The Arcade holds the games you play yourself. Each one is unlocked by an upgrade in the Upgrades tree:",
       "Double or Nothing: bet coins on a flip and keep doubling, then cash out before you miss.",
       "Prize Wheel: charges up as you earn. Spin it for a pile of coins or a free event.",
-      "Coin Stacker: a row of blocks slides side to side; stop it on top of the row below. Overhang falls off, and the row shrinks from 3 to 2 to 1 and speeds up as you climb. Reach the MINOR line (row 8) to take ×2 your bet, or risk it for the MAJOR (×20) at row 12.",
+      "Coin Stacker: a row of blocks slides side to side; stop it on top of the row below. Overhang falls off, and the row shrinks from 3 to 2 to 1 and speeds up as you climb. Reach the MINOR line (row 8) to take ×2 your bet, or risk it for the MAJOR (×20) at row 12. A stop a split second off still counts if it lines up. Steady Hands (Workshop) slows the blocks down.",
       "Scratch Cards: three matching symbols pay up to ×200. You can buy one card every 20 seconds.",
       "Some luck upgrades work on the board by themselves instead: Flip Gates (coins flip for ×2 or ×½ in their slot), Slot Reels (every ×5 hit spins the reels) and Mystery Coins (some coins drop as ? coins, then show what they're worth, anything from ×0 to ×25, as they pass through their slot).",
       "Random Events (Gold Rush, Frenzy, Coin Shower, Jackpot Magnet) turn up every few minutes. A bar shows when the next one is due.",
@@ -4027,8 +4041,12 @@ const CHALLENGES = [
   { id: "bare", name: "Bare Machine", rule: "Machine upgrades cost 3× as much.", goal: 2000, need: 0, needAsc: 3, reward: "Machine upgrades 5% cheaper" },
 ];
 // a fresh run keeps everything permanent and resets the machine
+// Every reset pays out once: the first call claims it, and anything after that (a double-click, a second tap while the
+// page reloads, an auto reset on the same frame) does nothing. The page reloads straight after, which clears the claim.
+var resetting = false; // var: the rebirth bar can draw before this line runs
+const claimReset = () => { if (resetting || saveBlocked) return false; resetting = true; for (const id of ["rebBtn"]) { const b = $(id); if (b) b.disabled = true; } return true; };
 function doRebirth() {
-  const n = tokenGain(); if (n < 1) return;
+  const n = tokenGain(); if (n < 1 || !claimReset()) return;
   cgHappy();
   tokens += n; tokensAsc += n; rebirths++; stats.tokensTotal = (stats.tokensTotal || 0) + n;
   if (runTime < 300) stats.fastReb5 = 1;
@@ -4037,7 +4055,7 @@ function doRebirth() {
 }
 // the third reset: everything up to and including gems and the ascension tree, for Parts
 function doRebuild() {
-  const n = partGain(); if (n < 1) return;
+  const n = partGain(); if (n < 1 || !claimReset()) return;
   cgHappy();
   parts += n; partsTotal += n; rebuilds++; gemsRb = 0; ascT = S("playTime"); ascPk = 0; ascHist = [];
   gems = 0; tokens = 0; tokensAsc = 0;
@@ -4049,7 +4067,7 @@ function doRebuild() {
   saveBlocked = true; location.reload();
 }
 function doAscend() {
-  const g = gemGain(); if (g < 1) return;
+  const g = gemGain(); if (g < 1 || !claimReset()) return;
   cgHappy();
   const earnedT = tokensAsc;
   gems += g; gemsTotal += g; gemsRb += g; ascensions++; tokensAsc = 0; tokens = Math.floor(earnedT * 0.1 * wl("tokvault")); // Token Vault: a head start from the tokens you earned
@@ -4568,15 +4586,20 @@ function drawFlyers(dt) {
 // MINOR line to take a small prize or keep going for the MAJOR at the top; miss completely and the bet is gone.
 const ST_COLS = 7, ST_ROWS = 12, ST_MINOR = 8, ST_PAY = { minor: 2, major: 20 };
 const stCap = r => r < 4 ? 3 : r < ST_MINOR ? 2 : 1;           // the widest a row can be
-const stStep = r => Math.max(42, 150 - r * 11);                 // milliseconds per slide step: faster every row
+// milliseconds per slide step, faster every row: 155ms on the first row, 11ms quicker a row, never under 45ms
+// (was 150 and 42). Steady Hands (Workshop) slows every row by 10% a level.
+const stStep = r => Math.round(Math.max(45, 155 - r * 11) * (1 + 0.1 * wl("steady")));
+// snap tolerance: a stop up to 10ms after a step (or before the next) counts as the neighbouring spot if that lines up better.
+// Tuned so a player with average timing reaches MINOR about half the time (34% before) and MAJOR stays rare (under 2%).
+const stGrace = r => Math.min(10, 0.08 * stStep(r));
 let towerStake = 0, towerIx = 0;
-const stk = { phase: "idle", rows: [], x: 0, w: 3, dir: 1, acc: 0, bits: [], flash: 0 };
+const stk = { phase: "idle", rows: [], x: 0, w: 3, dir: 1, acc: 0, bits: [], flash: 0, prevX: null };
 const towerAmt = () => STAKES[towerIx] === "10%" ? Math.max(1, Math.floor(bank * 0.1)) : STAKES[towerIx];
 const stLive = () => stk.phase === "move" || stk.phase === "choice";
 function stNextRow() {
   const r = stk.rows.length, below = stk.rows[r - 1];
   stk.w = Math.min(below ? below[1] : 3, stCap(r));
-  stk.dir = r % 2 ? -1 : 1; stk.x = stk.dir > 0 ? 0 : ST_COLS - stk.w; stk.acc = 0;
+  stk.dir = r % 2 ? -1 : 1; stk.x = stk.dir > 0 ? 0 : ST_COLS - stk.w; stk.acc = 0; stk.prevX = null;
 }
 function renderTower() {
   const live = stLive();
@@ -4601,6 +4624,14 @@ function stStart() {
 function stStop() {
   if (stk.phase !== "move") return;
   const r = stk.rows.length, below = stk.rows[r - 1];
+  if (below) { // snap tolerance: try the step just taken (if it was a moment ago) and the one about to come (if it's a moment away)
+    const overlap = x => Math.max(0, Math.min(x + stk.w, below[0] + below[1]) - Math.max(x, below[0]));
+    const g = stGrace(r), step = stStep(r), cands = [stk.x];
+    if (stk.prevX !== null && stk.acc < g) cands.push(stk.prevX);
+    if (step - stk.acc < g) { let d = stk.dir; if (stk.x + d < 0 || stk.x + stk.w + d > ST_COLS) d = -d; cands.push(stk.x + d); }
+    let best = stk.x; for (const x of cands) if (overlap(x) > overlap(best)) best = x;
+    stk.x = best;
+  }
   let lo = stk.x, hi = stk.x + stk.w;
   if (below) { lo = Math.max(lo, below[0]); hi = Math.min(hi, below[0] + below[1]); }
   // the overhang drops off
@@ -4634,7 +4665,7 @@ function drawTower(dt) {
     while (stk.acc >= step) {
       stk.acc -= step;
       if (stk.x + stk.dir < 0 || stk.x + stk.w + stk.dir > ST_COLS) stk.dir = -stk.dir;
-      stk.x += stk.dir;
+      stk.prevX = stk.x; stk.x += stk.dir;
     }
   }
   stk.flash = Math.max(0, stk.flash - dt);
