@@ -127,7 +127,8 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); overfl
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 #privacy { z-index: 60; }
-#endCard, #welcome { z-index: 40; } /* above the floating popups */
+#endCard, #welcome, #giftCard { z-index: 40; }
+#giftCard h2 { color: #ff5a62; } /* above the floating popups */
 #privacy .card { max-width: min(460px, calc(100vw - 32px)); text-align: left; max-height: min(78vh, 520px); overflow: auto; }
 #privacy .card h2 { text-align: center; }
 #privacy .card p { text-align: left; margin: 0 0 12px; }
@@ -666,6 +667,9 @@ html.land .tree { width: min(380px, 40vw); box-sizing: border-box; }
 }
 html.land .eventBanner, html.land .placeBanner, html.land .toast { left: calc(var(--sideL, 0px) + (100vw - var(--panelW, 84px) - var(--sideL, 0px)) / 2); }
 
+/* ---- Christmas ---- */
+.snow { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+.xmasLine { margin: -4px 0 0; font-family: var(--display); font-size: 10px; line-height: 1.6; color: #ff5a62; text-shadow: 2px 2px 0 var(--ink); text-align: center; }
 /* ---- 1.42.3 ---- */
 /* Peg Mover: the instructions never take taps meant for the pegs (only DONE does); on phones they sit over the coin tray, off the board */
 .placeBanner { pointer-events: none; box-sizing: border-box; max-width: none; } .placeBanner button { pointer-events: auto; flex: none; }
@@ -719,6 +723,7 @@ html.land .autoBar { justify-content: flex-start; flex-wrap: wrap; }
 <body>
 
 <div id="game"></div>
+<canvas class="snow" id="snow" aria-hidden="true" hidden></canvas>
 
 <div class="top">
   <div class="marquee">Coin Cascade<small>PUSH YOUR LUCK</small></div>
@@ -790,6 +795,7 @@ html.land .autoBar { justify-content: flex-start; flex-wrap: wrap; }
   <div class="titleInner">
     <h1 class="logo"><span>COIN</span><span>CASCADE</span></h1>
     <p class="tag">A PEG-BOARD COIN PUSHER</p>
+    <p class="xmasLine" id="xmasLine" hidden>MERRY CHRISTMAS! PRESENTS FALL ONTO THE MACHINE UNTIL 6 JANUARY</p>
     <p class="insert" id="insert">INSERT COIN</p>
     <div class="menu" id="menu" role="menu">
       <button class="mbtn" id="tContinue" type="button" role="menuitem">CONTINUE</button>
@@ -817,6 +823,8 @@ html.land .autoBar { justify-content: flex-start; flex-wrap: wrap; }
     <div class="row"><button id="tutSkip" type="button">SKIP TIPS</button></div></div></div>
 <div class="rotate" id="rotate" aria-live="polite"><div class="rotIcon" aria-hidden="true"></div><p>Turn your phone upright to play</p></div>
 <div class="autoPop box" id="autoPop" hidden role="dialog" aria-label="Auto options"></div>
+<div class="overlay" id="giftCard" hidden><div class="card box"><h2 id="giftTitle">A PRESENT FOR YOU</h2><p id="giftText"></p>
+  <div class="row"><button id="giftOpen" type="button">OPEN IT</button></div></div></div>
 <div class="overlay" id="endCard" hidden><div class="card box"><h2>You've finished the machine!</h2><p id="endStats"></p>
   <p>Every Workshop upgrade is maxed. From here Coin Cascade is endless: the new ENDLESS tab (in Prestige) has Overclock, Gem Forge, Token Mint and Challenge Ladder, with no top level, and every rebuild still raises your Machine Mark. Thanks for playing this far!</p>
   <div class="row"><button id="endOpen" type="button">OPEN ENDLESS</button><button id="endKeep" class="quit" type="button">KEEP PLAYING</button></div></div></div>
@@ -1187,6 +1195,14 @@ Object.assign(PALETTES, {
     silver: { base: "#f4f2ee", mid: "#c6c0b6", rim: "#7c766c", hi: "#ffffff", ink: "#9c968c" }, silverSide: "#b4aea4" },
 });
 const chosenTheme = (() => { try { return (JSON.parse(persistGet("cc_settings")) || {}).theme; } catch { return null; } })();
+Object.assign(PALETTES, {
+  xmas: { name: "Holly Jolly", bg: "#0b1512", panel: "#13241d", panelEdge: "#2e5a42", muted: "#b9d6c4",
+    felt: "#1f7a43", felt2: "#196a3a", metal: "#f4f4f0", metalDark: "#8a9a90", glass: "#e4fff0", ambient: "#a0b4a8",
+    accentA: "#ff3b3b", accentB: "#3fd07a", trim: "#ffd24a", cabinet: "#a8141e", cabinet2: "#6e0c14",
+    signBg: "#1d5a36", signStripe: "#236a40", signShadow: "#0a2414", bulbOn: "#fff6c0", bulbOff: "#5a2a10",
+    gold: "#ffd24a", text1: "#ffffff", text2: "#ffd24a", backdrop: "snow",
+    silver: { base: "#eef2f0", mid: "#bcc8c0", rim: "#6e7c74", hi: "#ffffff", ink: "#8a9890" }, silverSide: "#a8b4ac" },
+});
 const P = PALETTES[(location.hash.match(/p-(\w+)/) || [])[1]] || PALETTES[chosenTheme] || PALETTES.midnight;
 const hex = c => parseInt(c.slice(1), 16);
 {
@@ -1214,11 +1230,17 @@ const store = {
 };
 // Progress lives in one save object (per browser). A new game starts with 0 coins and an empty machine.
 const SAVE_KEY = "cc_save_v4";
-const VERSION = "1.42.5";
+const VERSION = "1.43.0";
 let titleOpen = false, welcomeReady = false, awayOn = false, compactOn = false;
 const coinTray = [], flyers = []; // coins in the tray ({ v, x, y, vx, vy, face, out }) and coins falling into it (see "The tray")
 // (above) title screen state (see "Title screen")
 const settings = Object.assign({ sound: true, volume: 0.7, music: true, musicVol: 0.5, theme: "midnight", coinStyle: "classic", seenCos: [], calm: matchMedia("(prefers-reduced-motion: reduce)").matches }, (() => { try { return JSON.parse(persistGet("cc_settings")) || {}; } catch { return {}; } })());
+// ---------- Christmas: 1 December to 6 January by the player's own clock ----------
+// Presents fall onto the machine and there's a daily present; with decorations on (Settings) it also snows, the lights go
+// red and green, the arcade posters change and a holiday track joins the music. A theme and a coin style stay as trophies.
+const xmasDate = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+const XMAS = /xmas/.test(location.hash) ? !/noxmas/.test(location.hash) : xmasDate();
+const festive = () => XMAS && settings.xmasDeco !== false;
 if (cg.mute) { settings.sound = false; settings.music = false; }
 const saveSettings = () => { try { persistSet("cc_settings", JSON.stringify(settings)); } catch {} };
 const saved = store.get(SAVE_KEY, null);
@@ -1907,6 +1929,11 @@ function drawBackdrop(g) {
       const u = 6 * sc;
       px(x0, y0 + u, u * 7, u * 2); px(x0 + u, y0, u * 3, u); px(x0 + u * 4, y0 + u * 0.5, u * 2, u);
     }
+  } else if (BACKDROP === "snow") {
+    // falling snowflakes, little pixel crosses
+    g.fillStyle = "#ffffff";
+    for (let i = 0; i < 46; i++) { const x = rnd() * W, y = rnd() * H, big = rnd() < 0.35;
+      if (big) { px(x - 2, y, 5, 1); px(x, y - 2, 1, 5); px(x - 1, y - 1); px(x + 1, y + 1); px(x - 1, y + 1); px(x + 1, y - 1); } else px(x, y, 2, 2); }
   } else if (BACKDROP === "dots") {
     // sparse white polka dots on a flat colour
     g.fillStyle = "#ffffff33";
@@ -2089,14 +2116,31 @@ for (const s of [-1, 1]) {
     g.fillStyle = wallB; for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, H); // wide wallpaper stripes
     // a neon strip along the wall, the theme's two accent colours meeting in the middle
     const ny = Math.round(Y(12.5));
-    for (const [c, x0, x1] of [[P.accentA, 0, W / 2], [P.accentB, W / 2, W]]) {
+    const neon = festive() ? Array.from({ length: 12 }, (_, k) => [["#ff3b3b", "#3fd07a"][k % 2], k * W / 12, (k + 1) * W / 12]) // Christmas: a red and green garland
+      : [[P.accentA, 0, W / 2], [P.accentB, W / 2, W]];
+    for (const [c, x0, x1] of neon) {
       g.globalAlpha = 0.14; g.fillStyle = c; g.fillRect(x0, ny - 6, x1 - x0, 15);
       g.globalAlpha = 0.3; g.fillRect(x0, ny - 2, x1 - x0, 7); g.globalAlpha = 1; g.fillRect(x0, ny, x1 - x0, 3);
     }
-    // posters: a framed coin, a framed star
+    // posters: a framed coin, a framed star (at Christmas: a tree and a wreath)
     let n = 0;
     for (const sx of [-1, 1]) for (const px of [7.2, 16]) {
       const x = X(sx * px) - 12, y = Y(9.2), c = mix(n % 2 ? P.accentA : P.accentB, wallA, 0.45);
+      if (festive()) {
+        g.fillStyle = "#0b0d12"; g.fillRect(x - 2, y - 2, 28, 36);
+        g.fillStyle = mix("#123a5a", wallA, 0.3); g.fillRect(x, y, 24, 32);
+        g.fillStyle = "#ffffff"; for (let k = 0; k < 9; k++) g.fillRect(x + (k * 7) % 23, y + (k * 11) % 30, 1, 1);
+        if (sx < 0) { // a tree on the left, a wreath on the right
+          g.fillStyle = "#2a9a52"; for (let r = 0; r < 18; r++) { const w = 2 + Math.floor(r * 0.9) * 2; g.fillRect(x + 12 - w / 2, y + 6 + r, w, 1); }
+          g.fillStyle = "#6a3a1a"; g.fillRect(x + 10, y + 24, 4, 4);
+          g.fillStyle = "#ffd24a"; g.fillRect(x + 11, y + 3, 2, 3); g.fillRect(x + 10, y + 4, 4, 1);
+          g.fillStyle = "#ff3b3b"; for (const [bx, by] of [[9, 12], [14, 15], [8, 19], [15, 21], [11, 17]]) g.fillRect(x + bx, y + by, 2, 2);
+        } else { // a wreath
+          for (let a = 0; a < 40; a++) { const t = a / 40 * Math.PI * 2; g.fillStyle = a % 3 ? "#2a9a52" : "#1f7a43"; g.fillRect(Math.round(x + 12 + Math.cos(t) * 7) - 1, Math.round(y + 15 + Math.sin(t) * 7) - 1, 3, 3); }
+          g.fillStyle = "#ff3b3b"; g.fillRect(x + 9, y + 21, 6, 3); g.fillRect(x + 10, y + 24, 1, 4); g.fillRect(x + 13, y + 24, 1, 4);
+        }
+        n++; continue;
+      }
       g.fillStyle = "#0b0d12"; g.fillRect(x - 2, y - 2, 28, 36);
       g.fillStyle = c; g.fillRect(x, y, 24, 32);
       g.fillStyle = mix(c, "#000000", 0.3); for (let k = 0; k < 32; k += 6) g.fillRect(x, y + k, 24, 2);
@@ -2137,6 +2181,7 @@ for (const s of [-1, 1]) {
     scr.position.set(0, 7.2, 2.01); g.add(scr);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.1, 0.3), new THREE.MeshBasicMaterial({ color: hex(mix(sx < 0 ? P.accentA : P.accentB, P.bg, 0.4)) }));
     sign.position.set(0, 10.4, 2.1); g.add(sign);
+    if (festive()) { const cap = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.35, 4.2), new THREE.MeshBasicMaterial({ color: 0xe8f0f4 })); cap.position.set(0, 11.15, 0); g.add(cap); } // snow on top
     const deck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.4, 1.4), new THREE.MeshBasicMaterial({ color: hex(mix(P.trim, P.bg, 0.55)) }));
     deck.position.set(0, 4.9, 2.5); g.add(deck);
     g.position.set(sx * 13.5, WY0, WZ + 2); g.rotation.y = -sx * 0.22; room.add(g);
@@ -2162,6 +2207,7 @@ const DIGITS = { 0: ["###", "#.#", "#.#", "#.#", "###"], 1: [".#.", "##.", ".#."
 function tierCols(v) {
   if (v === "?") return { base: "#3a4250", mid: "#2a303c", rim: "#11161f", hi: "#5a6478", ink: "#f5b83d", side: "#2a303c" };
   if (v === "GEM") return { base: "#16444c", mid: "#0f3238", rim: "#06171a", hi: "#2a6670", ink: "#6ff5e6", side: "#0f3238" };
+  if (v === "GIFT") return { base: "#c4222e", mid: "#961822", rim: "#4a0a10", hi: "#ff5a62", ink: "#ffe07a", side: "#1f7a43" };
   if (v === "TOK") return { base: "#2a5a2e", mid: "#1e4422", rim: "#0c1f0e", hi: "#4a8a4e", ink: "#ffd24a", side: "#1e4422" };
   if (v <= 1) return { ...P.silver, side: P.silverSide };
   if (v === 2) return { base: "#f0b080", mid: "#c87848", rim: "#7a3a18", hi: "#ffe0c8", ink: "#6a2c10", side: "#b86a3a" };
@@ -2197,6 +2243,7 @@ function valueFace(v, style = settings.coinStyle) {
       } else {
         if (r > 8) continue;
         g.fillStyle = r > 6.7 ? cols.rim : r > 5.7 ? cols.mid : cols.base;
+        if (style === "candy" && r > 5.7 && typeof v !== "string") g.fillStyle = Math.floor((x - y + 32) / 2) % 2 ? "#e8283a" : "#fff6f0";
         if (style === "minted" && r > 6.7 && (x + y) % 2) g.fillStyle = cols.hi;  // reeded edge
         if (style === "minted" && r > 4.6 && r <= 5.3) g.fillStyle = cols.rim;   // inner ring
         if (r <= 5.7 && x + y < (style === "minted" ? 11 : 8)) g.fillStyle = cols.hi;
@@ -2204,7 +2251,8 @@ function valueFace(v, style = settings.coinStyle) {
       }
       g.fillRect(x, y, 1, 1);
     }
-    const ICONS = { GEM: ["..##..", ".####.", "######", "######", ".####.", "..##.."], TOK: ["######", "######", "..##..", "..##..", "..##..", "..##.."] };
+    const ICONS = { GEM: ["..##..", ".####.", "######", "######", ".####.", "..##.."], TOK: ["######", "######", "..##..", "..##..", "..##..", "..##.."],
+      GIFT: [".#..#.", "..##..", "######", "#.##.#", "#.##.#", "######"] };
     if (ICONS[v]) { // prize coins: a gem or a T, big, with a drop shadow
       for (const [dx, dy, col] of [[1, 1, cols.rim], [0, 0, cols.ink]]) { g.fillStyle = col; ICONS[v].forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") g.fillRect(5 + x + dx, 5 + y + dy, 1, 1); })); }
       return;
@@ -2615,6 +2663,8 @@ const sfx = (() => {
       noise(v * 0.5, 8000, 0.22, 0.1);
       music.duck(k);
     },
+    // sleigh bells and a little bell run (presents)
+    jingle() { if (!ok("jingle", 200)) return; for (let i = 0; i < 6; i++) noise(0.04, 7000, 0.05, i * 0.055); seq([1568, 2093, 2637, 3136], 0.07, 0.2, "triangle", 0.06); },
     // a coin dropping into the tray: a short bright ting
     coin(v) { if (!ok("coin", 70)) return; const b = v > 1 ? 1 : 0.6; tone(2093 + Math.random() * 60, 0.06, "square", 0.02 * b); tone(3136, 0.18, "triangle", 0.04 * b, 0.025); },
     // banking: the coins pour out
@@ -2672,6 +2722,15 @@ const TRACKS = [
     lead: [3, null, null, 2, null, null, 1, null, null, null, 0, null, null, null, null, null], leadOct: 12, leadType: "square", leadVol: 0.03,
     kick: "x......x..x.....", snare: "....x.......x...", hat: "1211121112111211" },
 ];
+// Christmas: Jingle Bells (James Lord Pierpont, 1857; public domain) as a chiptune, with sleigh bells. melody: [step, midi note, length]
+const HOLIDAY_TRACK = { name: "Jingle Bells", bpm: 128, chords: [[60, 64, 67], [60, 64, 67], [60, 64, 67], [60, 64, 67], [65, 69, 72], [60, 64, 67], [62, 66, 69], [67, 71, 74]],
+  bass: [0, null, null, null, 7, null, null, null, 0, null, null, null, 7, null, null, null], bassOct: -12, bassType: "triangle", bassVol: 0.15, bassDur: 3,
+  arpRate: 2, arpPat: [0, 1, 2, 1], arpOct: 0, arpLift: false, arpType: "square", arpVol: 0.016,
+  lead: Array(16).fill(null), leadOct: 0, leadType: "square", leadVol: 0.045,
+  kick: "x.......x.......", snare: "....x.......x...", hat: "2121212121212121",
+  melody: [[0, 76, 4], [4, 76, 4], [8, 76, 8], [16, 76, 4], [20, 76, 4], [24, 76, 8], [32, 76, 4], [36, 79, 4], [40, 72, 6], [46, 74, 2], [48, 76, 16],
+    [64, 77, 4], [68, 77, 4], [72, 77, 6], [78, 77, 2], [80, 77, 4], [84, 76, 4], [88, 76, 4], [92, 76, 2], [94, 76, 2], [96, 76, 4], [100, 74, 4], [104, 74, 4], [108, 76, 4], [112, 74, 8], [120, 79, 8]] };
+if (festive()) TRACKS.push(HOLIDAY_TRACK, HOLIDAY_TRACK); // about one track in three while it's Christmas
 // played while a random event is running
 const BONUS_TRACK = { name: "Bonus Time!", bpm: 150, chords: [[60, 64, 67], [65, 69, 72], [67, 71, 74], [60, 64, 67]],
   bass: [0, null, 12, null, 0, null, 12, null, 0, null, 12, null, 0, null, 12, null], bassOct: -24, bassType: "square", bassVol: 0.05, bassDur: 1.3,
@@ -2704,6 +2763,7 @@ const music = (() => {
   function pick(different) {
     let n = cur;
     if (different) while (TRACKS.length > 1 && n === cur) n = Math.floor(Math.random() * TRACKS.length); else n = Math.floor(Math.random() * TRACKS.length);
+    if (!different && TRACKS.includes(HOLIDAY_TRACK)) n = TRACKS.indexOf(HOLIDAY_TRACK); // Christmas: start on Jingle Bells
     cur = n; step = 0;
     const T = TRACKS[cur], loopSec = 128 * 60 / T.bpm / 4;
     stepsLeft = Math.max(2, Math.round(90 / loopSec)) * 128;
@@ -2717,6 +2777,7 @@ const music = (() => {
       tone(hz(ch[k] + T.arpOct + (T.arpLift && s % 8 >= 4 ? 12 : 0)), t, S * T.arpRate * 0.9, T.arpType, T.arpVol);
     }
     if ((T.leadAll || bar >= 4) && T.lead[s] !== null) tone(hz(ch[T.lead[s] % ch.length] + T.leadOct), t, S * 1.8, T.leadType, T.leadVol);
+    if (T.melody) for (const [st, m, len] of T.melody) if (st === i % 128) tone(hz(m), t, S * len * 0.85, T.leadType, T.leadVol);
     if (T.kick[s] === "x") kick(t);
     if (T.snare[s] === "x") burst(t, 0.08, 1800, 0.12);
     if (T.hat[s] !== "0") burst(t, 0.012 * +T.hat[s], 7000, 0.04);
@@ -2801,6 +2862,29 @@ function popAt(pos, text, cls = "") {
   setTimeout(() => el.remove(), 1100);
 }
 
+// ---------- Christmas snow ----------
+// A light flurry over the room and the machine, under the counters and buttons. Off with calm mode or reduced motion.
+const snowCan = $("snow"), snowG = snowCan.getContext("2d"), flakes = [];
+const snowOn = () => festive() && !settings.calm && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+function snowSize() {
+  const d = Math.min(devicePixelRatio || 1, 2); snowCan.width = Math.round(innerWidth * d); snowCan.height = Math.round(innerHeight * d); snowG.setTransform(d, 0, 0, d, 0, 0);
+  const n = Math.round(Math.min(130, Math.max(40, innerWidth * innerHeight / 12000)));
+  while (flakes.length < n) flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, s: Math.random() < 0.3 ? 3 : 2, v: 14 + Math.random() * 26, p: Math.random() * 6.28, a: 0.45 + Math.random() * 0.45 });
+  flakes.length = n;
+}
+if (XMAS) { snowSize(); addEventListener("resize", snowSize); }
+if (XMAS) $("xmasLine").hidden = false;
+function drawSnow(dt) {
+  const on = snowOn(); if (snowCan.hidden === on) snowCan.hidden = !on;
+  if (!on) return;
+  snowG.clearRect(0, 0, innerWidth, innerHeight); snowG.fillStyle = "#ffffff";
+  for (const f of flakes) {
+    f.y += f.v * dt; f.p += dt * 1.3; f.x += Math.sin(f.p) * 10 * dt;
+    if (f.y > innerHeight + 4) { f.y = -4; f.x = Math.random() * innerWidth; }
+    snowG.globalAlpha = f.a; snowG.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s);
+  }
+  snowG.globalAlpha = 1;
+}
 // ---------- Juice: pixel sparks, a little shake, flashes ----------
 // Square sparks on a 2D layer over the game; calm mode and reduced motion get fewer sparks and no shake.
 const fxCan = document.createElement("canvas"); fxCan.className = "fxLayer"; fxCan.setAttribute("aria-hidden", "true"); document.body.appendChild(fxCan);
@@ -3544,7 +3628,26 @@ function renderEndless() {
   area.appendChild(wrap);
 }
 // The end of the machine: shown once, the moment the last Workshop upgrade is maxed (or on loading a save that already is)
-var endSeen = !!(saved && saved.endSeen); // var: save() can run before this line during start-up
+var endSeen = !!(saved && saved.endSeen);
+var giftDay = (saved && saved.giftDay) || ""; // the day the last daily present was opened // var: save() can run before this line during start-up
+// Christmas: one present a day (three times bigger on 24–26 December), shown when you come into the game
+let giftAmt = 0;
+function dailyGift() {
+  if (!XMAS || titleOpen || !settings.seenTut || location.hash === "#sim") return;
+  const d = new Date(), key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  if (giftDay === key || !$("giftCard").hidden) return;
+  if (!$("welcome").hidden || !$("endCard").hidden || !$("tut").hidden) { setTimeout(dailyGift, 1500); return; }
+  const big = d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26;
+  giftAmt = Math.max(50, Math.round(incomeRate * 120)) * (big ? 3 : 1);
+  $("giftTitle").textContent = big ? "MERRY CHRISTMAS!" : "A PRESENT FOR YOU";
+  $("giftText").textContent = (big ? "It's Christmas, so today's present is three times bigger: " : "Your daily present: ") + `${fmt(giftAmt)} coins. `
+    + "Until 6 January presents also fall onto the machine. Push them off the front to open them.";
+  $("giftCard").hidden = false; sfx.jingle();
+}
+$("giftOpen").addEventListener("click", () => {
+  const d = new Date(); giftDay = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  bank += giftAmt; $("giftCard").hidden = true; sfx.kaChing(1.2); bankFx(giftAmt, 20, false); refreshHud(); save();
+});
 function checkEnd() {
   if (endSeen || !workDone() || titleOpen) return;
   endSeen = true; save();
@@ -3695,12 +3798,14 @@ const THEMES = [
   { id: "tickets", req: () => (stats.reel777 || 0) >= 1, how: "Hit 7-7-7 on the slot reels" },
   { id: "lime", req: () => Object.keys(msDone).length >= 10, how: "Complete 10 milestones" },
   { id: "y2k", req: () => ascensions >= 1, how: "Ascend once" },
+  { id: "xmas", req: () => S("gifts") >= 5, how: "Open 5 presents (Christmas, 1 Dec – 6 Jan)" },
 ];
 const COIN_STYLES = [
   { id: "classic", name: "Classic", req: () => true, how: "Unlocked from the start" },
   { id: "minted", name: "Minted", req: () => earned >= 10000, how: "Earn 10,000 coins" },
   { id: "token", name: "Arcade Token", req: () => rebirths >= 3, how: "Rebirth 3 times" },
   { id: "gilded", name: "Gilded", req: () => Object.keys(chDone).length >= 6, how: "Beat 6 challenges" },
+  { id: "candy", name: "Candy Cane", req: () => S("gifts") >= 20, how: "Open 20 presents (Christmas, 1 Dec – 6 Jan)" },
 ];
 function checkCosmetics() {
   const quiet = !settings.seenInit; // the first check (an existing save) unlocks things silently
@@ -3913,6 +4018,12 @@ function renderSettings() {
   const mb = document.createElement("button"); mb.type = "button"; mb.textContent = settings.calm ? "CALM MODE: ON" : "CALM MODE: OFF";
   mb.addEventListener("click", () => { settings.calm = !settings.calm; saveSettings(); renderTree(); });
   mo.appendChild(mb); w.appendChild(mo);
+  if (XMAS) {
+    const xc = card("", "Christmas", [["Snow, red and green lights, festive posters and Jingle Bells in the music. Presents and the daily present come either way. Until 6 January.", ""]]);
+    const xb = document.createElement("button"); xb.type = "button"; xb.textContent = settings.xmasDeco !== false ? "DECORATIONS: ON" : "DECORATIONS: OFF";
+    xb.addEventListener("click", () => applyLook("xmasDeco", settings.xmasDeco === false)); // reloads, like a theme change
+    xc.appendChild(xb); w.appendChild(xc);
+  }
   if (AUTOS.some(x => x.own())) {
     const ah = card("", "Auto switches", [["On-screen buttons under the counters for the autos you own: tap Auto Rebirth or Auto Ascend to switch it on or off, or its ▾ to choose when it goes. AUTOS ▾ switches the others (Auto Dropper, buyers, Quick Bank).", ""]]);
     const ab = document.createElement("button"); ab.type = "button"; ab.textContent = settings.autoHud !== false ? "SHOW ON SCREEN: ON" : "SHOW ON SCREEN: OFF";
@@ -4089,7 +4200,7 @@ function startUps() {
 function freshRun(extra) {
   return Object.assign({ bank: startCoins(), earned, dropped, up: startUps(), autoOn, tokens, rebirths, runEarned: 0, rup: rups, inPlay: 0,
     stats, msDone, chDone, ach: achDone, achV: 2, msV: 2, layout, chActive, pegs: al("keeppegs") ? pegMap : {}, gems, ascensions, tokensAsc, gemsTotal, aup: aups, autoRebOn, autoRebAt,
-    goldRandom: true, pegsRandom: true, runMax: 0, heir, autoBuyOn, wup: wups, parts, partsTotal, rebuilds, gemsRb, autoAscOn, autoAscAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, ascHist, endSeen, wheelCharge: rl("chargedwheel") ? wheelNeed() * 0.5 : 0, t: Date.now(), coins: null }, extra);
+    goldRandom: true, pegsRandom: true, runMax: 0, heir, autoBuyOn, wup: wups, parts, partsTotal, rebuilds, gemsRb, autoAscOn, autoAscAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, ascHist, endSeen, giftDay, wheelCharge: rl("chargedwheel") ? wheelNeed() * 0.5 : 0, t: Date.now(), coins: null }, extra);
 }
 let toastTimer = 0;
 function showToast(title, text) {
@@ -4351,7 +4462,7 @@ function save() {
   const r3 = v => Math.round(v * 1000) / 1000;
   store.set(SAVE_KEY, {
     bank, earned, dropped, up: ups, autoOn, tokens, rebirths, runEarned, rup: rups, inPlay, stats, msDone, chDone, chActive, pegs: pegMap, goldRandom: true, pegsRandom: true, runMax, ach: achDone, achV: 2, msV: 2, layout, heir, autoBuyOn, wup: wups, parts, partsTotal, rebuilds, gemsRb, autoAscOn, autoAscAt, tray: coinTray.filter(c => !c.out).map(c => c.v).concat(flyers.map(f => f.v)),
-    gems, ascensions, tokensAsc, gemsTotal, aup: aups, autoRebOn, autoRebAt, runTime, incomeRate, wheelCharge, shuffleAt, scratchAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, ascHist, endSeen, pockets, t: lastSaveT, sid: SID, pusherT, inflight: board.coins.length,
+    gems, ascensions, tokensAsc, gemsTotal, aup: aups, autoRebOn, autoRebAt, runTime, incomeRate, wheelCharge, shuffleAt, scratchAt, quickBankOn, tokBuyOn, gemBuyOn, ascT, ascPk, ascHist, endSeen, giftDay, pockets, t: lastSaveT, sid: SID, pusherT, inflight: board.coins.length,
     coins: coins.map(c => { const t = c.body.translation(), q = c.body.rotation(); return [c.prize ? "p:" + c.prize : c.mystery ? "m" : c.value, c.value, r3(t.x), r3(t.y), r3(t.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)]; }),
   });
 }
@@ -4872,6 +4983,7 @@ function spawnPrize(kind) {
   let c;
   if (kind === "gold") c = spawnCoin(x, 1.4, z, Math.max(25, Math.round(25 * coinValue())), 0.2);
   else { c = spawnCoin(x, 1.4, z, 5, 0.2); c.prize = kind; }
+  if (kind === "gift") { popAt(new THREE.Vector3(x, 1.6, z), "PRESENT!", "big"); sfx.jingle(); return c; } // presents don't count toward the prize achievements
   stats.prizes = S("prizes") + 1;
   popAt(new THREE.Vector3(x, 1.6, z), kind === "gold" ? "BIG COIN!" : kind === "gem" ? "GEM PRIZE!" : "TOKEN PRIZE!", "big"); sfx.bonus();
   return c;
@@ -4884,7 +4996,30 @@ function updatePrizes(dt) {
   const r = Math.random() * 100, kind = ascensions > 0 && r < 15 ? "gem" : r < 45 ? "tok" : "gold";
   spawnPrize(kind);
 }
+// Christmas: a present lands on the shelf every minute or two (two at most); push it off the front to open it
+let giftT = 0, nextGift = 25 + Math.random() * 20;
+function updateGifts(dt) {
+  if (!XMAS || titleOpen) return;
+  if ((giftT += dt) < nextGift) return;
+  giftT = 0; nextGift = 70 + Math.random() * 50;
+  if (coins.filter(c => c.prize === "gift").length >= 2) return;
+  spawnPrize("gift");
+}
+// what's inside: usually coins (about 45 seconds of your income), sometimes tokens, gems, or a Gold Rush or Frenzy.
+// It's spending money: it doesn't count toward your next rebirth.
+function openGift(pos) {
+  stats.gifts = S("gifts") + 1;
+  const r = Math.random();
+  let text;
+  if (r < 0.12 && ascensions > 0) { const n = 1 + Math.floor(Math.sqrt(gemsTotal) / 8); gems += n; text = `+${n} GEM${n > 1 ? "S" : ""}`; }
+  else if (r < 0.3 && rebirths > 0) { const n = Math.max(1, Math.floor(Math.sqrt(S("tokensTotal")) / 3)); tokens += n; text = `+${n} TOKEN${n > 1 ? "S" : ""}`; }
+  else if (r < 0.45 && !ev) { const e = EVENTS[Math.floor(Math.random() * 2)]; startEvent(e); text = e.name + "!"; }
+  else { const n = Math.max(20, Math.round(incomeRate * 45)); bank += n; text = `+${fmt(n)} COINS`; }
+  popAt(pos, "PRESENT: " + text, "big"); sfx.jingle(); sparkAt3(pos, 24, ["#ff3b3b", "#3fd07a", "#ffd24a", "#ffffff"], 240, 4, 90);
+  checkCosmetics(); refreshHud(); save();
+}
 function awardPrize(kind, pos) {
+  if (kind === "gift") return openGift(pos);
   // prize tokens and gems are spending money: they don't count toward your next ascension or rebuild
   if (kind === "gem") { const n = 1 + Math.floor(Math.sqrt(gemsTotal) / 6); gems += n; popAt(pos, `+${n} GEM${n > 1 ? "S" : ""}`, "big"); }
   else { const n = Math.max(1, Math.floor(Math.sqrt(S("tokensTotal")) / 2)); tokens += n; popAt(pos, `+${n} TOKEN${n > 1 ? "S" : ""}`, "big"); }
@@ -5125,6 +5260,7 @@ function backFromHidden() {
   clock.getDelta(); refreshHud(); save();
   $("welcomeText").textContent = welcomeLines(w);
   if (titleOpen) welcomeReady = true; else $("welcome").hidden = false;
+  setTimeout(dailyGift, 1500); // a new day may have started while you were away
 }
 document.addEventListener("visibilitychange", backFromHidden);
 addEventListener("pagehide", () => { if (!hiddenAt) hiddenAt = Date.now(); });
@@ -5179,7 +5315,7 @@ function tick(dt) {
   if (keys.ArrowLeft || keys.KeyA) aimX = Math.max(-BOARD.aimMax, aimX - 4 * dt);
   if (keys.ArrowRight || keys.KeyD) aimX = Math.min(BOARD.aimMax, aimX + 4 * dt);
   if (holding || keys.Space) dropCoin(true); else if (autoOwned() && autoOn) dropCoin(false);
-  updateHot(dt); updateMarker(dt); updatePrizes(dt); updateTilt(dt);
+  updateHot(dt); updateMarker(dt); updatePrizes(dt); updateGifts(dt); updateTilt(dt);
   stepBoard(Math.min(dt, 0.05));
   updateRegen(dt); updateEvents(dt); updateReels(dt); updateWheel(dt);
   stats.playTime = (stats.playTime || 0) + dt; runTime += dt;
@@ -5191,7 +5327,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.1);
   { const r = jar.getBoundingClientRect(); trayTopPx = compactOn || document.hidden || !r.height ? Infinity : r.top + 2; }
   if (!titleOpen) tick(dt);
-  updateJar(dt); drawFlyers(dt); drawFx(dt); drawFlipCoin(dt); if (!$("towerPanel").hidden) drawTower(dt);
+  updateJar(dt); drawFlyers(dt); drawFx(dt); drawSnow(dt); drawFlipCoin(dt); if (!$("towerPanel").hidden) drawTower(dt);
   if (!$("scratchPanel").hidden && !scratchCard && scratchLeft() !== lastScrSec) { lastScrSec = scratchLeft(); renderScratchButton(); }
   const coolFrac = Math.min(1, (performance.now() - lastDrop) / (dropCooldown() * 1000));
   $("coolBar").style.width = Math.round(coolFrac * 100) + "%";
@@ -5208,7 +5344,7 @@ function frame() {
   for (const c of coins) {
     const t = c.body.translation(), r = c.body.rotation();
     _p.set(t.x, t.y, t.z); _q.set(r.x, r.y, r.z, r.w); _m.compose(_p, _q, _s);
-    const L = lookFor(c.prize ? (c.prize === "gem" ? "GEM" : "TOK") : c.mystery ? "?" : c.value);
+    const L = lookFor(c.prize ? (c.prize === "gem" ? "GEM" : c.prize === "gift" ? "GIFT" : "TOK") : c.mystery ? "?" : c.value);
     if (L.n < MAX_PER_LOOK) L.inst.setMatrixAt(L.n++, _m);
   }
   for (const L of looks.values()) { L.inst.count = L.n; L.inst.instanceMatrix.needsUpdate = true; }
@@ -5216,7 +5352,8 @@ function frame() {
 
   lightT += dt;
   const chase = Math.floor(lightT * 8);
-  bulbs.forEach((m, i) => m.color.setHex(settings.calm ? hex(P.bulbOn) : (i + chase) % 3 === 0 ? hex(P.bulbOn) : hex(P.bulbOff)));
+  if (festive()) { const XC = [0xff3b3b, 0x3fd07a, 0xffd24a]; bulbs.forEach((m, i) => m.color.setHex(XC[(i + (settings.calm ? 0 : chase)) % 3])); } // Christmas lights
+  else bulbs.forEach((m, i) => m.color.setHex(settings.calm ? hex(P.bulbOn) : (i + chase) % 3 === 0 ? hex(P.bulbOn) : hex(P.bulbOff)));
   const blink = Math.floor(lightT * 2) % 2;
   pinkL.intensity = settings.calm ? 22 : blink ? 26 : 18; cyanL.intensity = settings.calm ? 22 : blink ? 18 : 26;
 
@@ -5279,6 +5416,7 @@ function startGame() {
   try { const n = sessionStorage.getItem("cc_rebuilt"); if (n) { sessionStorage.removeItem("cc_rebuilt"); setTimeout(() => { sfx.rebuilt(); showToast("MACHINE REBUILT", `+${n} part${n === "1" ? "" : "s"}: spend them in the Workshop`); }, 700); } } catch {}
   try { sessionStorage.setItem("cc_inGame", "1"); } catch {}
   setTimeout(checkEnd, 2500);
+  setTimeout(dailyGift, 1800);
   // back from a rebirth, ascension or rebuild you pressed yourself: open the shop where the new tokens, gems or parts are spent
   try { const tab = sessionStorage.getItem("cc_spendTab"); if (tab) { sessionStorage.removeItem("cc_spendTab"); setTimeout(() => { if ($("tree").hidden || sectionOf(treeId) !== "prestige") openSection("prestige"); openTab(tab); }, 300); } } catch {}
   sfx.unlock(); sfx.bonus();
